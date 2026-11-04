@@ -1,7 +1,7 @@
 # core
 requests>=2.31
 numpy>=1.26
-scikit-learn>=1.5
+scikit-learn>=1.6
 openpyxl>=3.1          # reading tennis-data.co.uk .xlsx files
 
 # serving

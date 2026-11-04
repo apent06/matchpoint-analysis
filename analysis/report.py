@@ -1,16 +1,28 @@
-import json, io
-raw = io.open("backtest.txt", encoding="utf-16", errors="replace").read()
-start = raw.index("{")
-data = json.loads(raw[start:])
-print("n_predictions:", data["n_predictions"])
-print("accuracy:     ", round(data["accuracy"], 4))
-print("brier:        ", round(data["brier"], 4))
-print("log_loss:     ", round(data["log_loss"], 4))
-print()
-mc = data.get("market_comparison")
-print("--- vs market ---")
-print(json.dumps(mc, indent=2) if isinstance(mc, dict) else mc)
-print()
-print("--- calibration ---")
-for r in data["calibration"]:
-    print(f"  {r['bucket']:>9}  n={r['n']:5d}  predicted={r['predicted']:.3f}  observed={r['observed']:.3f}")
+"""Print the main numbers from a saved backtest log."""
+
+import argparse
+import json
+from pathlib import Path
+
+
+def main():
+    default = Path(__file__).resolve().parents[1] / "results/results_2026-08-15.txt"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("path", nargs="?", type=Path, default=default)
+    args = parser.parse_args()
+    raw = args.path.read_bytes()
+    encoding = "utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
+    text = raw.decode(encoding)
+    data = json.loads(text[text.index("{"):])
+    print("n_predictions:", data["n_predictions"])
+    for metric in ("accuracy", "brier", "log_loss"):
+        print(f"{metric}: {data[metric]:.4f}")
+    print("\n--- vs market ---")
+    print(json.dumps(data.get("market_comparison"), indent=2))
+    print("\n--- calibration ---")
+    for row in data["calibration"]:
+        print(f"  {row['bucket']:>9}  n={row['n']:5d}  predicted={row['predicted']:.3f}  observed={row['observed']:.3f}")
+
+
+if __name__ == "__main__":
+    main()

@@ -8,6 +8,7 @@ install:  ## install dependencies
 
 demo:  ## full offline demo: synthetic data -> train -> backtest (no network, no API key)
 	python cli.py synth --players 120 --matches 6000
+	python cli.py elo
 	python cli.py train
 	python cli.py backtest
 

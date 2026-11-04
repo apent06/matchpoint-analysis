@@ -1,5 +1,5 @@
 """
-Smoke tests. Run: python test_pipeline.py
+Smoke tests. Run: python tests/test_pipeline.py
 
 These cover the three things most likely to break silently:
   1. re-running ingest must not duplicate rows (idempotency)

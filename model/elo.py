@@ -5,7 +5,7 @@ Why Elo alongside the feature model: it captures opponent quality recursively
 in a way hand-built tier weights can't. Beating a player who has been beating
 strong players raises your rating more, automatically, without anyone deciding
 what a "quality win" is worth. In tennis it's a stubbornly good baseline, if
-an eighteen-feature model can't beat surface Elo, the features aren't earning
+the full model can't beat surface Elo, the features aren't earning
 their keep.
 
 Leak-free by construction: matches are replayed in date order, and each

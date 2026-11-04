@@ -1,19 +1,7 @@
-"""
-Walk-forward backtest against closing odds.
+"""Walk-forward evaluation against closing odds.
 
-Closing odds minus vig is a hard baseline. Most models that
-reproduce public data land at or below it. The point of this file is to find out
-which side of that line you're on, and to be able to say so precisely.
-
-What's measured:
-  - calibration (are the probabilities real?)
-  - Brier / log loss vs the market's own implied probabilities
-  - ROI at various edge thresholds, with fractional Kelly sizing
-  - the same, split by tour level, edges usually live at Challenger level
-    if they live anywhere
-
-Walk-forward, never random split: train on everything before a cutoff, test on
-the window after, roll forward, repeat.
+Train on earlier matches, score the next window, and repeat. Report probability
+metrics and a separate historical staking simulation.
 """
 
 from __future__ import annotations

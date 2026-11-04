@@ -1,18 +1,7 @@
-"""
-Model training.
+"""Train and calibrate a gradient-boosted win-probability model.
 
-Two decisions that matter more than the algorithm choice:
-
-1. randomized player order. If p1 is always the winner, the label is trivially
-   predictable and the model learns nothing. Each match is emitted once with a
-   coin-flip on which player is p1, and the label follows.
-
-2. isotonic calibration on a held-out slice. A gradient booster's raw scores
-   are not probabilities. For EV you need probabilities, a model that ranks
-   well but is miscalibrated will size every bet wrong.
-
-Time-ordered splits throughout. Random k-fold on time-series data leaks the
-future into training and inflates every number you report.
+Player order is randomized so position does not reveal the winner. Training,
+calibration, and test data are split in chronological order.
 """
 
 from __future__ import annotations
@@ -33,10 +22,8 @@ from .features import FEATURE_NAMES, build_features
 
 MIN_MATCHES_PER_PLAYER = 5   # below this, features are mostly defaults
 
-# Isotonic regression is a step function: with limited calibration data it
-# happily outputs exactly 0.0 and 1.0. That is never a defensible claim about a
-# tennis match, it makes log loss explode on the rare confident miss, and it
-# implies infinite Kelly confidence downstream. Clip on the way out.
+# Calibration can produce extreme estimates in small bins. Clip predictions
+# to limit overconfidence and keep log loss finite.
 PROB_FLOOR, PROB_CEIL = 0.02, 0.98
 
 # Isotonic needs data to be smooth. Below this, Platt scaling (sigmoid) is the
@@ -49,20 +36,14 @@ def pick_calibration_method(n_calib: int) -> str:
 
 
 def predict_calibrated(model, X) -> np.ndarray:
-    """The only way predictions should leave this codebase."""
+    """Return probabilities clipped to the configured range."""
     p = model.predict_proba(X)[:, 1]
     return np.clip(p, PROB_FLOOR, PROB_CEIL)
 
 
 def build_dataset(conn: sqlite3.Connection, start: str, end: str,
                   seed: int = 42, verbose: bool = True) -> tuple:
-    """
-    Materialize a training matrix over matches in [start, end).
-
-    Slow by design, features are computed per match with as_of set to that
-    match's date, which is the only way to guarantee no leakage. For a few tens
-    of thousands of matches this is minutes, not hours. Cache the output.
-    """
+    """Build rows for matches in [start, end), using each match's earlier history."""
     rng = random.Random(seed)
     rows = conn.execute(
         """SELECT match_key, match_date, surface, tour_level, winner_id, loser_id,
@@ -165,12 +146,7 @@ def train(conn: sqlite3.Connection, start: str, end: str,
 
 
 def calibration_table(y_true, p_pred, bins: int = 10) -> list[dict]:
-    """
-    Predicted vs observed frequency per bucket.
-
-    This is the plot to put in your readme. 'My model is well calibrated' is a
-    claim; this table is the evidence.
-    """
+    """Compare mean predictions with observed win rates in probability bins."""
     out = []
     edges = np.linspace(0, 1, bins + 1)
     for i in range(bins):

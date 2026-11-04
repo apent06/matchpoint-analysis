@@ -1,18 +1,16 @@
 # Analysis scripts
 
-One-off tests, separate from the main pipeline. Run them from the project root
-after building the database.
+Run these from the project root after loading real match data into `tennis.db`.
 
-| Script | Question it answers |
-|---|---|
-| `bias_test.py` | Does the market misprice favorites or underdogs? |
-| `underdog_test.py` | Does the market miss underdogs whose form is better? |
-| `report.py` | Pretty-print a saved `backtest.txt` |
+- `bias_test.py` compares market-implied probabilities with outcomes for favorites and underdogs.
+- `underdog_test.py` compares outcomes in subsets defined by earlier form and opponent quality.
+- `report.py` summarizes a saved backtest file.
 
 ```bash
-python analysis/bias_test.py
-python analysis/underdog_test.py
+python -m analysis.bias_test
+python -m analysis.underdog_test
+python -m analysis.report
+python -m analysis.report results/backtest.txt
 ```
 
-Neither of the first two uses the model at all. They test the market directly,
-which is why they live here rather than in `model/`.
+The first two scripts examine market prices directly; they do not use the prediction model. Differences in a sample do not by themselves establish a reliable pricing error.

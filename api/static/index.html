@@ -394,7 +394,7 @@
     <h1>Tennis Edge<br>Calculator</h1>
 
     <p class="deck">
-      <span class="ours">Our model's line</span><span class="vs">measured against</span><span class="theirs">the market's line</span>
+      <span class="ours">Model estimate</span><span class="vs">compared with</span><span class="theirs">market estimate</span>
     </p>
 
     <div class="rule-heavy"></div>
@@ -429,15 +429,13 @@
               win rate, ranking gap and retirement rate.</dd>
         </dl>
         <p>
-          Those comparisons feed a gradient-boosted classifier trained on 24,000
-          ATP and WTA matches, then calibrated against real outcomes — a stated
-          60% means that player won about 60% of the time in testing.
+          Those comparisons feed a gradient-boosted classifier. A separate
+          set of later matches is used to calibrate its probabilities.
         </p>
         <p class="howfoot">
-          Ranking is one input among eighteen, not the starting point. Sportsbook
-          prices are never fed in as a feature; they're only used afterwards for
-          comparison. Backtesting across 11,817 matches found the model well
-          calibrated but unable to beat closing odds.
+          Ranking is one of 35 features. Sportsbook prices are used for
+          comparison, not as model inputs. The saved backtest contains 11,921
+          predictions and did not outperform the closing-odds baseline.
         </p>
       </div>
     </details>

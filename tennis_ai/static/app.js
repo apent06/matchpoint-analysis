@@ -34,6 +34,7 @@ function resetResults(){
  $('loading').hidden=$('output').hidden=$('error').hidden=true;
 }
 async function api(path,opts={}) {
+ if(typeof window.matchpointDemo==='function')return window.matchpointDemo(path,opts);
  const r=await fetch(path,opts); let d;
  try{d=await r.json();}catch{throw Error('Server returned an unexpected response.');}
  if(!r.ok){throw Error(typeof d.detail==='string'?d.detail:JSON.stringify(d.detail??'Request failed.'));}

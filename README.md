@@ -1,8 +1,48 @@
 # MatchPoint Analysis
 
-I played tennis for eight years and captained my high school team. When I look at a matchup, one of my first questions is how much the surface matters. A player might have won eight of their last ten matches, but how much does that tell me about a match on clay if most of those wins came on hard courts?
+**Would you pick the same player on hard courts and clay?** MatchPoint Analysis compares tennis matchups, estimates each player's win probability and lets you ask follow-up questions about the evidence.
 
-I built the original predictor around ATP and WTA match history. MatchPoint Analysis puts the estimate next to each player's last ten results, surface record and head-to-head history. Choose **Compare courts** to see how the same model scores the same two players on hard, clay and grass.
+**[Try the interactive demo](https://apent06.github.io/tennis-ev/)** · [Run locally](#run-it-locally) · [Model notes](MODEL_NOTES.md) · [Automated checks](https://github.com/apent06/tennis-ev/actions/workflows/checks.yml)
+
+I played tennis for eight years and captained my high school team. A player might win eight of their last ten matches, but how much does that tell me about a match on clay if most of those wins came on hard courts? I built MatchPoint to explore that question.
+
+## Try a conversation
+
+Leave Alex Morgan and Jordan Reyes selected in the demo. Choose **Head-to-head**, then type **What about clay?** Their overall record is tied at 6–6. On clay, Reyes leads 6–0. Open the numbered citations to see what the answer is based on.
+
+![Two questions about the same fictional matchup, with citations and match settings](docs/chat.png)
+
+Choose **Compare courts**. Morgan's estimated chance goes from 66.17% on hard to 34.75% on clay. The chart holds the players and date constant.
+
+![Morgan's surface Elo estimates for hard, clay and grass in the fictional demo](docs/courts.png)
+
+| Version | Data | Forecast and chat |
+| --- | --- | --- |
+| [Browser demo](https://apent06.github.io/tennis-ev/) | 480 fictional matches, eight players, one reference date | Precomputed surface Elo estimates and guided questions. No sign-in or API key. Questions stay in the browser. |
+| Local app with historical data | ATP and WTA season files you supply | Calibrated gradient boosting, feature sensitivity, searchable match history and optional language-model tools |
+
+The local 2022–2026 rebuild included 25,672 matches through November 22, 2026. The model scored **63.4% accuracy**, **0.697 ROC AUC** and **0.2194 Brier score** on 3,164 held-out matches from March 25 through November 22, 2026. The training and calibration sets contained 14,763 and 3,164 earlier examples respectively. These figures describe one historical split. Results vary with the source files and time period.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Season files] --> B[(Local SQLite)]
+    B --> C[Overall and surface Elo]
+    C --> D[35 pre-match features]
+    D --> E[Calibrated classifier]
+    E --> F[FastAPI analysis tools]
+    B --> F
+    G[Methodology notes] --> H[Retrieval]
+    H --> F
+    F --> I[Evidence with citations]
+    I --> J[Offline answers]
+    I --> K[Optional LLM and tool calls]
+    J --> L[Matchup chat]
+    K --> L
+```
+
+The public site is built separately. [Its builder](demo/build.py) creates a fresh fictional season in a temporary folder and computes each matchup in both player orders. GitHub Pages serves six static files. The private database and trained model stay on the local machine.
 
 ## Chat about a matchup
 
@@ -81,6 +121,8 @@ python -m tennis_ai.evaluate
 For the browser test, install Playwright with `python -m pip install playwright` and its browser with `python -m playwright install chromium`, or set `$env:BROWSER_CHANNEL = "chrome"` for installed Chrome. Run `python tests/browser_smoke.py` against a local offline server on port 8001. The test supports demo and historical sessions. The historical test uses the 2022–2026 WTA data for the predictor.
 
 The integration test checks that all three court estimates match the original prediction API. The provider tests use mock HTTP responses. The [retrieval evaluation](results/retrieval.json) uses 12 hand-labeled methodology queries and measures local document retrieval only.
+
+To reproduce the public demo, use `python -m demo.build _site` with an empty output directory, then `python tests/pages_smoke.py _site`. Pass `--captures docs` to the test to refresh the screenshots. Run `python -m http.server 8080 --bind 127.0.0.1 --directory _site` to preview it locally.
 
 ## Docker
 

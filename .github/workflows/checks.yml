@@ -38,3 +38,26 @@ jobs:
           trap 'kill "$server"' EXIT
           curl --max-time 10 --retry 15 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:8001/api/status
           python tests/browser_smoke.py
+      - name: Build and test the fictional Pages demo
+        timeout-minutes: 3
+        run: |
+          python -m demo.build _site
+          python tests/pages_smoke.py _site
+      - uses: actions/upload-pages-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/matchpoint-ai'
+        with:
+          path: _site
+  deploy:
+    needs: checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/matchpoint-ai' && github.repository == 'apent06/tennis-ev'
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    concurrency: matchpoint-pages
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: publish

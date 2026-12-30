@@ -27,3 +27,4 @@ data/
 *.log
 *.lnk
 .pytest_cache/
+/_site/

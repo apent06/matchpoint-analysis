@@ -50,6 +50,8 @@ def main():
     panel.pack(fill="both", expand=True)
     ttk.Label(panel, text="MatchPoint Analysis", font=("Segoe UI", 18, "bold")).pack(anchor="w")
     status = tk.StringVar(value="Historical data ready. OpenAI is offline.")
+    if app.state.local_chat is not None:
+        status.set("Historical data ready. Qwen suggests questions locally. OpenAI is off.")
     ttk.Label(panel, textvariable=status, wraplength=460).pack(anchor="w", pady=10)
     ttk.Label(panel, text="OpenAI API key (optional, held in memory until you stop the app)").pack(anchor="w")
     entry = ttk.Entry(panel, show="*", width=62, exportselection=False)

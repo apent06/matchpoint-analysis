@@ -126,8 +126,29 @@ class AnalystTests(unittest.TestCase):
                                 ("What are their Elo ratings?", "ratings"),
                                 ("What is Elo?", "method"),
                                 ("Who has a better win rate?", "form"),
+                                ("Who has more momentum?", "form"),
+                                ("Who is the frontrunner?", "prediction"),
+                                ("Have they faced off?", "h2h"),
+                                ("Any injury news lately?", "unsupported"),
                                 ("Why?", "prediction")]:
             self.assertEqual(interpret(question, [], "Hard"), (topic,"Hard"))
+    def test_followup_menu_avoids_recent_topics(self):
+        from tennis_ai.local_chat import choices
+        from tennis_ai.conversation import topic_for
+        from types import SimpleNamespace
+        run = SimpleNamespace(surface="Clay", topic="h2h", prediction=True,
+                              history=["Who is favored?", "How confident is that?"])
+        topics = {topic_for(q.casefold()) for q in choices(run)}
+        self.assertEqual(topics, {"form", "ratings", "courts"})
+    def test_followup_error_keeps_evidence(self):
+        from unittest.mock import Mock
+        with self.app() as c:
+            c.app.state.local_chat = Mock()
+            c.app.state.local_chat.followup.side_effect = RuntimeError("private")
+            result = c.post("/api/analyze", json=DEFAULT).json()
+            self.assertIn("fictional", result["answer"])
+            self.assertIn("Local suggestions are unavailable", result["warnings"][-1])
+            self.assertNotIn("private", str(result))
     def test_api_rejects_same_player_and_cross_field(self):
         with self.app() as c:
             for changes in ({"p2":"demo-01"},{"surface":"Carpet"},{"p2":"missing"},{"question":" "},{"as_of":"not-date"}):

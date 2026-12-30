@@ -5,6 +5,12 @@ import re
 def topic_for(text):
     if re.search(r"\b(injur\w*|weather|live score|news|stream|schedule|tomorrow|betting tips)\b", text):
         return "unsupported"
+    if re.search(r"\b(faced off|faced (each other|one another)|rivalry|played (each other|before)|met on)\b", text):
+        return "h2h"
+    if re.search(r"\b(momentum|on a roll|hot streak|in better shape|hotter|of late|lately)\b", text):
+        return "form"
+    if re.search(r"\b(front[- ]?runner|toss[- ]?up|come[s]? out on top|has the upper hand)\b", text):
+        return "prediction"
     if re.search(r"all courts|different courts|surfaces|each court|court comparison|which (court|surface)|best (court|surface)|change.*(court|surface)", text):
         return "courts"
     if re.search(r"head[- ]to[- ]head|h2h|meetings?|met before|last (time|meet|met|play)|each other|how many times|beaten|previous encounters|last (match|encounter) between", text):

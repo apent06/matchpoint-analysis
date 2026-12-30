@@ -130,6 +130,18 @@ function appendTurn(question,d){
   });
   answer.append(link);
  }
+ if(d.followup){
+   const next=document.createElement('button');
+   next.type='button';
+   next.className='followup';
+   next.textContent='Ask next · '+d.followup;
+   next.addEventListener('click',()=>{
+     if($('submit').disabled)return;
+     $('question').value=d.followup;
+     $('analysis-form').requestSubmit();
+   });
+   block.append(next);
+ }
  $('thread').append(block);
  historyQuestions.push(question);
  historyQuestions=historyQuestions.slice(-8);
@@ -154,7 +166,8 @@ function render(d,question){
  const wins=n=>n+(n===1?' win':' wins');
  row('Head-to-head',wins(h.overall.p1_wins),wins(h.overall.p2_wins));
  row('Last recorded match',f.latest_match,g.latest_match);
- set('analysis-mode',d.analysis_mode==='offline evidence summary'?'Offline · Based on local records':d.analysis_mode);
+ set('analysis-mode',d.followup?'Offline · Records and model estimates · Qwen suggests questions':
+      d.analysis_mode==='offline evidence summary'?'Offline · Based on local records':d.analysis_mode);
  $('surface').value=d.surface;
  $('stats-link').hidden=false;
  appendTurn(question,d);
@@ -221,7 +234,7 @@ $('analysis-form').addEventListener('submit',async e=>{
  finally{analyzing=false;updateSubmit();}
 });
 (async()=>{try{
- appStatus=await api('/api/status');set('mode-pill',(appStatus.synthetic?(appStatus.data_mode==='connected'?'Synthetic':'Synthetic demo'):'Local data')+' · '+(appStatus.llm_configured?'LLM configured':'Offline'));
+ appStatus=await api('/api/status');set('mode-pill',(appStatus.synthetic?(appStatus.data_mode==='connected'?'Synthetic':'Synthetic demo'):'Local data')+' · '+(appStatus.llm_configured?'LLM configured':appStatus.local_suggestions?'Offline + Qwen':'Offline'));
  set('data-note',appStatus.synthetic?'This demo uses fictional players and matches.':'Compare players using historical match results.');
  $('data-note').textContent += ' ' + appStatus.matches.toLocaleString() + ' matches · ' + appStatus.players.toLocaleString() + ' player records.';
  set('data-date',appStatus.latest_match);

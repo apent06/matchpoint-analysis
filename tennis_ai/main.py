@@ -14,6 +14,7 @@ from .data import TennisData, DataError
 from .retrieval import KnowledgeIndex
 from .llm import LLMClient
 from .analyst import AnalystRun
+from .local_chat import load_local
 
 class AnalyzeRequest(BaseModel):
     p1: str=Field(min_length=1,max_length=120)
@@ -32,6 +33,7 @@ def create_app(settings:Settings|None=None,*,llm_transport:httpx.BaseTransport|N
         app.state.llm=LLMClient(settings,llm_transport)
         app.state.index=KnowledgeIndex(settings,app.state.llm)
         app.state.provider=(settings, app.state.llm, app.state.index)
+        app.state.local_chat = load_local() if not app.state.data.synthetic and not settings.llm_enabled else None
         yield
 
     app=FastAPI(title="MatchPoint Analysis",version="1.0.0",lifespan=lifespan)
@@ -45,6 +47,7 @@ def create_app(settings:Settings|None=None,*,llm_transport:httpx.BaseTransport|N
     def status():
         settings, _, _ = app.state.provider
         return {**app.state.data.status(),"llm_configured":settings.llm_enabled,
+                "local_suggestions": app.state.local_chat is not None and not settings.llm_enabled,
                 "embedding_mode":settings.embedding_mode,"model":settings.llm_model if settings.llm_enabled else None}
 
     @app.get("/api/players")
@@ -62,7 +65,14 @@ def create_app(settings:Settings|None=None,*,llm_transport:httpx.BaseTransport|N
         as_of=req.as_of.isoformat() if req.as_of else latest
         if settings.data_mode=="connected" and req.as_of and req.as_of>date.today():raise HTTPException(422,"Reference date cannot be in the future.")
         try:
-            return AnalystRun(app.state.data,index,llm,settings,req.p1,req.p2,req.surface,as_of,question,req.history).run()
+            run = AnalystRun(app.state.data,index,llm,settings,req.p1,req.p2,req.surface,as_of,question,req.history)
+            result = run.run()
+            if app.state.local_chat is not None and not settings.llm_enabled:
+                try:
+                    result["followup"] = app.state.local_chat.followup(run, result["answer"])
+                except Exception:
+                    result["warnings"].append("Local suggestions are unavailable. Match analysis is still available.")
+            return result
         except DataError as exc:
             raise HTTPException(422,str(exc)) from exc
 

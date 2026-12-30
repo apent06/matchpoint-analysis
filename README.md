@@ -101,6 +101,12 @@ Restart the app. If you need to build those files, see [the original data setup]
 
 The reference date filters match history. A historical backtest also needs a model trained only on earlier matches. Selecting a date in the dashboard leaves the fitted model unchanged.
 
+## Optional local language model
+
+For private follow-up suggestions, install the CPU runtime in your activated environment with `python -m pip install -r requirements-local.txt`. Run `python -m tennis_ai.local_chat` once to download and verify about 519 MB of [Qwen2.5-0.5B-Instruct ONNX files](https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct). Set `MATCHPOINT_LOCAL_CHAT=1` in your local `.env` and restart a historical session.
+
+With the **Offline + Qwen** indicator, the model reads the current question and part of the evidence-based answer locally. It selects a supported **Ask next** question, excluding recent topics. Click it to run a fresh analysis. MatchPoint calculates the numbers and formats the cited answer itself. This keeps the model from inventing statistics. Suggestions are optional and disabled in the public demo and during provider sessions.
+
 ## Optional LLM and dense retrieval
 
 For a session-only key use the desktop panel or the hidden prompt in `connect.py`. For an externally managed provider with `run.py`, set `LLM_ENABLED=true` and supply `LLM_API_KEY` through the process environment. Choose a tool-capable chat model with `LLM_MODEL`. The default base URL targets OpenAI-compatible Chat Completions. To enable dense embeddings, set `EMBEDDING_MODE=api` and choose a supported `EMBEDDING_MODEL`. Restart the app.

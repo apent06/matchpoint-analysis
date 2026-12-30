@@ -56,6 +56,11 @@ with sync_playwright() as pw:
         desktop.locator("#submit").click()
         expect(desktop.locator(".turn")).to_have_count(1)
         expect(desktop.locator("#prob1")).to_contain_text("%")
+        if status.get("local_suggestions"):
+            suggestion = desktop.locator(".turn .followup")
+            expect(suggestion).to_contain_text("Ask next")
+            suggestion.click()
+            expect(desktop.locator(".turn")).to_have_count(2)
         desktop.locator("#query1").fill("zzzzzzzz")
         expect(desktop.locator("#submit")).to_be_disabled()
         expect(desktop.locator(".turn")).to_have_count(0)

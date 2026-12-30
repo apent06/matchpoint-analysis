@@ -50,7 +50,9 @@ def snapshot(temp):
                 source["data"] = {}
                 if source["kind"] == "prediction":
                     source["text"] += " Each surface starts at 1500 Elo with a K-factor of 24."
-            result["responses"] = responses
+            # The header, each chat turn and the footer already identify the demo.
+            notice = "This matchup uses fictional players and synthetic results. [E1]\n\n"
+            result["responses"] = {k: v.removeprefix(notice) for k, v in responses.items()}
             cases["/".join((first["id"], second["id"], surface))] = result
     return {"status": status, "players": players, "cases": cases}
 

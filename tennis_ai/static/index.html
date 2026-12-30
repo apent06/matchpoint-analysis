@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MatchPoint Analysis</title>
+<meta name="description" content="Chat with MatchPoint about tennis matchups. Ask about recent form, head-to-head records and win probabilities, then follow up on another surface.">
 <link rel="icon" type="image/svg+xml" href="/static/ball.svg">
-<link rel="stylesheet" href="/static/style.css?v=chat-4">
-<script defer src="/static/app.js?v=chat-4"></script>
+<link rel="stylesheet" href="/static/style.css?v=chat-5">
+<script defer src="/static/app.js?v=chat-5"></script>
 </head>
 <body>
 <header class="topbar">
@@ -16,7 +17,7 @@
 </header>
 <main class="container">
  <section class="intro">
-  <div><h1>Matchup chat</h1><p id="data-note">Ask questions backed by the match database and prediction model.</p></div>
+  <div><h1>Chat with MatchPoint</h1><p id="data-note">Ask about a match, then follow up on the details.</p></div>
   <div class="date-summary"><span>Data through</span><strong id="data-date">—</strong></div>
  </section>
  <div class="workspace">
@@ -48,9 +49,12 @@
      </div>
      <div id="thread" role="log" aria-live="polite" aria-label="Match analysis conversation" tabindex="0">
       <div id="initial" class="initial">
-       <div class="court" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
-       <h2>What would you like to know?</h2>
-       <p>Ask about the favorite, recent form or past meetings. Follow up with “Why?” or “What about clay?”</p>
+       <div class="reply-label">MatchPoint · Tennis chatbot</div>
+       <div class="answer-text">
+        <p id="greeting">Choose two players and ask me about their matchup.</p>
+        <p>Try “Who’s favored?” or “Have they played before?” Then ask “What about clay?”</p>
+       </div>
+       <button class="followup" id="starter" type="button" data-q="Have they played before?">Have they played before? ↗</button>
       </div>
      </div>
      <div id="loading" role="status" hidden>Checking match records…</div>
@@ -62,7 +66,7 @@
        <button type="button" data-q="How does the model handle calibration and data leakage?">Model</button>
      </div>
      <div class="composer">
-      <textarea id="question" form="analysis-form" rows="2" maxlength="750" required minlength="2" aria-label="Ask a question" placeholder="Ask about this matchup…"></textarea>
+      <textarea id="question" form="analysis-form" rows="2" maxlength="750" required minlength="2" aria-label="Ask a question" placeholder="Message MatchPoint…"></textarea>
       <button id="submit" form="analysis-form" type="submit" class="primary" disabled>Send <span aria-hidden="true">↑</span></button>
      </div>
      <p role="alert" id="error" hidden></p>

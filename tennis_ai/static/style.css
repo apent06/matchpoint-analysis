@@ -49,7 +49,14 @@
 #clear{background:none;border:0;padding:6px 0;font-size:13px;font-weight:600;color:var(--pine)}
 #clear:disabled{color:#82958a;cursor:default}
 #thread{position:relative;overflow-y:auto;max-height:410px;min-height:300px;border-block:1px solid var(--line);scrollbar-width:thin}
-#thread .initial{min-height:300px;gap:13px;padding:26px 8px}
+#thread .initial{min-height:270px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;text-align:left;padding:20px 4px}
+#thread .initial p{max-width:none;color:inherit;margin:0}
+#thread .initial p+p{margin-top:8px}
+#thread .initial .answer-text{white-space:normal}
+#thread .initial .reply-label{margin-top:0}
+#thread .answer-text{background:#f1f5ef;padding:11px 15px;width:fit-content;max-width:92%;border-radius:3px 16px 16px 16px;line-height:1.55}
+#thread .reply-label{display:flex;gap:7px;align-items:center}
+#thread .reply-label:before{content:"";display:block;width:21px;height:21px;background:url("ball.svg") center/contain no-repeat;flex-shrink:0}
 .turn{padding:16px 5px 12px 0;overflow-wrap:anywhere}
 .prompt{width:fit-content;max-width:85%;margin-left:auto;background:var(--pine);color:white;font-size:14px;line-height:1.5;border-radius:16px 16px 3px 16px;white-space:pre-wrap;padding:10px 15px}
 .reply-label{font-size:12px;color:var(--mid);font-weight:650;margin:16px 0 6px}
@@ -83,7 +90,7 @@
  .section-head h2{font-size:17px}
  #thread{min-height:190px;max-height:350px}
  #thread .initial{min-height:190px;padding:20px 0}
- .initial .court{display:none}
+ #thread .answer-text{max-width:100%}
  .composer .primary{padding:10px}
  .composer textarea{font-size:16px}
  .workspace{gap:14px}

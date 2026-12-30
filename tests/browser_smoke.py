@@ -15,6 +15,8 @@ with sync_playwright() as pw:
     assert desktop.title()=="MatchPoint Analysis"
     assert desktop.locator(".brand").inner_text()=="MatchPoint Analysis"
     desktop.locator("#p1 option").first.wait_for(state="attached")
+    expect(desktop.locator("#greeting")).to_contain_text("Hi!")
+    expect(desktop.locator("#starter")).to_be_enabled()
     desktop.locator("#surface").select_option("Clay")
     desktop.get_by_role("button",name="Compare courts").click()
     desktop.locator("#output").wait_for(state="visible",timeout=30000)

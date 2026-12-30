@@ -3,14 +3,14 @@
 function demoTopic(input) {
   const q = input.toLowerCase();
   if (/injur|news|weather|live|schedule|betting|tomorrow/.test(q)) return 'unsupported';
-  if (/head[- ]to[- ]head|h2h|meeting|last met|each other|how many times/.test(q)) return 'h2h';
+  if (/head[- ]to[- ]head|h2h|meeting|last met|each other|how many times|played before|met before|faced off|rivalry|last (time|meet|play)|against one another/.test(q)) return 'h2h';
   if (/surfaces|courts|compare.*(hard|clay|grass)/.test(q)) return 'courts';
   if (/last (5|five)/.test(q)) return 'five';
-  if (/last|form|recent|record|season|history|streak/.test(q)) return 'form';
-  if (/confidence|confident|reliable|sure/.test(q)) return 'confidence';
   if (/data|fictional|source/.test(q)) return 'status';
+  if (/last|form|recent|record|season|history|streak|momentum|lately/.test(q)) return 'form';
+  if (/confidence|confident|reliable|sure/.test(q)) return 'confidence';
   if (/model|how.*elo|method|calibrat/.test(q)) return 'method';
-  if (/win|favou?r|why|probab|chance|elo|predict|explain|stronger|advantage|odds/.test(q)) return 'prediction';
+  if (/win|favou?r|why|probab|chance|elo|predict|explain|stronger|advantage|odds|upper hand|toss[- ]?up/.test(q)) return 'prediction';
   return null;
 }
 
@@ -33,6 +33,17 @@ window.matchpointDemo = function(path, options) {
     if (!topic || topic === 'courts' || topic === 'unsupported') topic = 'prediction';
   }
   if (topic === 'h2h' && courts.length) topic = 'surfaceHistory';
+  const other = selected === 'Clay' ? 'grass' : 'clay';
+  const followups = {
+    h2h: 'What about ' + other + '?',
+    surfaceHistory: 'Who is favored on ' + selected.toLowerCase() + '?',
+    prediction: 'Does the favorite change across surfaces?',
+    courts: 'How did they do in their last five matches?',
+    form: 'How did they do in their last five matches?',
+    five: 'Have they played before?',
+    confidence: 'How does surface Elo work?',
+  };
   return {...entry, answer: entry.responses[topic || 'unsupported'],
+    followup: followups[topic] || 'Who is favored and why?',
     analysis_mode: 'Fictional season · Surface Elo · Browser only'};
 };

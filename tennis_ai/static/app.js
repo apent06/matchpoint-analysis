@@ -13,6 +13,7 @@ function updateSubmit(){
  document.querySelectorAll('[data-q]').forEach(button=>button.disabled=$('submit').disabled);
  const names=['p1','p2'].map(id=>$(id).selectedOptions[0]?.textContent.split(' · ')[0]);
  set('match-title',ready?names.join(' vs '):'Choose two players');
+ set('greeting',ready?'Hi! I can compare '+names[0]+' and '+names[1]+'. What would you like to know?':'Choose two players and ask me about their matchup.');
  set('setup-summary',[$('tour').value||'Match setup',$('surface').value,$('as-of').value].filter(Boolean).join(' · '));
 }
 function expandSetup(open){
@@ -27,7 +28,7 @@ function resetResults(){
  $('thread').querySelectorAll('.turn').forEach(el=>el.remove());
  $('initial').hidden=false;
  $('question').value='';
- $('question').placeholder='Ask about this matchup…';
+ $('question').placeholder='Message MatchPoint…';
  $('stats-link').hidden=true;
  set('analysis-mode',appStatus?.llm_configured?'OpenAI · Questions and match evidence go to OpenAI':'Offline · Uses match records and model estimates');
  updateSubmit();
@@ -81,6 +82,7 @@ function row(label,a,b){
 function appendTurn(question,d){
  const old=$('answer-text');
  if(old)old.removeAttribute('id');
+ $('thread').querySelectorAll('.turn .followup').forEach(button=>button.remove());
  const block=document.createElement('article');
  block.className='turn';
  const prompt=document.createElement('div');
@@ -88,7 +90,7 @@ function appendTurn(question,d){
  prompt.textContent=question;
  const meta=document.createElement('div');
  meta.className='reply-label';
- meta.textContent='MatchPoint Analysis · '+d.surface+' · Before '+d.as_of;
+ meta.textContent=(d.synthetic?'MatchPoint · Fictional demo':'MatchPoint')+' · '+d.surface+' · Before '+d.as_of;
  const answer=document.createElement('div');
  answer.id='answer-text';
  answer.className='answer-text';
@@ -166,7 +168,7 @@ function render(d,question){
  const wins=n=>n+(n===1?' win':' wins');
  row('Head-to-head',wins(h.overall.p1_wins),wins(h.overall.p2_wins));
  row('Last recorded match',f.latest_match,g.latest_match);
- set('analysis-mode',d.followup?'Offline · Records and model estimates · Qwen suggests questions':
+ set('analysis-mode',d.followup && appStatus.local_suggestions?'Offline · Records and model estimates · Qwen suggests questions':
       d.analysis_mode==='offline evidence summary'?'Offline · Based on local records':d.analysis_mode);
  $('surface').value=d.surface;
  $('stats-link').hidden=false;
@@ -235,7 +237,7 @@ $('analysis-form').addEventListener('submit',async e=>{
 });
 (async()=>{try{
  appStatus=await api('/api/status');set('mode-pill',(appStatus.synthetic?(appStatus.data_mode==='connected'?'Synthetic':'Synthetic demo'):'Local data')+' · '+(appStatus.llm_configured?'LLM configured':appStatus.local_suggestions?'Offline + Qwen':'Offline'));
- set('data-note',appStatus.synthetic?'This demo uses fictional players and matches.':'Compare players using historical match results.');
+ set('data-note',appStatus.synthetic?'Tennis chatbot demo with fictional players.':'Tennis chatbot with historical match results.');
  $('data-note').textContent += ' ' + appStatus.matches.toLocaleString() + ' matches · ' + appStatus.players.toLocaleString() + ' player records.';
  set('data-date',appStatus.latest_match);
  $('as-of').value=appStatus.reference_date||new Date().toISOString().slice(0,10);

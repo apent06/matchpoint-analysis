@@ -1,16 +1,23 @@
-# MatchPoint Analysis
+# MatchPoint Analysis · Tennis chatbot
 
-**Would you pick the same player on hard courts and clay?** MatchPoint Analysis compares tennis matchups, estimates each player's win probability and lets you ask follow-up questions about the evidence.
+Ask a question about two tennis players, follow up in plain English, and open the citations to check the answer. MatchPoint remembers the matchup and the topic, so you can change the court without retyping the question.
 
-**[Try the interactive demo](https://apent06.github.io/matchpoint-analysis/)** · [Run locally](#run-it-locally) · [Model notes](MODEL_NOTES.md) · [Automated checks](https://github.com/apent06/matchpoint-analysis/actions/workflows/checks.yml)
+**[Chat with MatchPoint](https://apent06.github.io/matchpoint-analysis/)** · [Run locally](#run-it-locally) · [Automated checks](https://github.com/apent06/matchpoint-analysis/actions/workflows/checks.yml)
+
+> **You** — Have they played before?<br>
+> **MatchPoint** — Alex Morgan and Jordan Reyes are tied 6–6.<br>
+> **You** — What about clay?<br>
+> **MatchPoint** — Reyes leads 6–0 on clay.
+
+Try this conversation with the two fictional players selected in the browser demo. Click **[E5]** in either reply to inspect its supporting record. The demo uses guided answers and works without a login.
+
+The local chatbot supports ATP and WTA history, retrieval of methodology notes and six analysis tools. It can answer offline or use an optional language model for conversation. The original [Tennis EV predictor](https://github.com/apent06/tennis-ev) is a separate project focused on modeling and backtesting.
+
+![MatchPoint chatbot answering a head-to-head question and following up on clay](docs/chat.png)
+
+## From a conversation to a court comparison
 
 I played tennis for eight years and captained my high school team. A player might win eight of their last ten matches, but how much does that tell me about a match on clay if most of those wins came on hard courts? I built MatchPoint to explore that question.
-
-## Try a conversation
-
-Leave Alex Morgan and Jordan Reyes selected in the demo. Choose **Head-to-head**, then type **What about clay?** Their overall record is tied at 6–6. On clay, Reyes leads 6–0. Open the numbered citations to see what the answer is based on.
-
-![Two questions about the same fictional matchup, with citations and match settings](docs/chat.png)
 
 Choose **Compare courts**. Morgan's estimated chance goes from 66.17% on hard to 34.75% on clay. The chart holds the players and date constant.
 

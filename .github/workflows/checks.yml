@@ -20,12 +20,21 @@ jobs:
       - run: python -m unittest tests.test_analyst tests.test_scouting tests.test_integrated tests.test_connect
       - run: node --check tennis_ai/static/app.js
       - run: python -m tennis_ai.evaluate
-      - name: Check desktop and mobile layouts
+      - name: Prepare browser for layout tests
+        timeout-minutes: 4
         run: |
           python -m pip install playwright
-          python -m playwright install --with-deps chromium
+          if command -v google-chrome >/dev/null; then
+            google-chrome --version
+            echo "BROWSER_CHANNEL=chrome" >> "$GITHUB_ENV"
+          else
+            python -m playwright install --with-deps chromium
+          fi
+      - name: Check desktop and mobile layouts
+        timeout-minutes: 3
+        run: |
           python run.py &
           server=$!
           trap 'kill "$server"' EXIT
-          curl --retry 15 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:8001/api/status
+          curl --max-time 10 --retry 15 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:8001/api/status
           python tests/browser_smoke.py

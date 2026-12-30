@@ -304,7 +304,7 @@ def upsert_matches(conn: sqlite3.Connection, rows: list[dict], source: str) -> d
     inserted = updated = 0
 
     for r in rows:
-        key = make_match_key(
+        key = r.get("match_key") or make_match_key(
             r["match_date"], r.get("tournament", ""), r["winner_name"], r["loser_name"]
         )
         existing = conn.execute(

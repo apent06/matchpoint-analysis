@@ -15,6 +15,7 @@ demo:  ## full offline demo: synthetic data -> train -> backtest (no network, no
 test:  ## run all tests
 	python tests/test_pipeline.py
 	python tests/test_model.py
+	python -m unittest tests.test_analyst tests.test_scouting tests.test_integrated tests.test_connect
 
 train:  ## train on whatever is in the DB
 	python cli.py train
@@ -28,8 +29,8 @@ ingest:  ## daily live pull (requires API_TENNIS_KEY)
 check:  ## data freshness report
 	python cli.py check
 
-serve:  ## run the API on :8000
-	uvicorn api.main:app --reload --port 8000
+serve:  ## start both views on port 8001
+	python run.py
 
 docker:  ## build the container
 	docker build -t tennis-ev .

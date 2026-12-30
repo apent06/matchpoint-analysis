@@ -1,59 +1,86 @@
-# Tennis Match Predictor
+# MatchPoint | Tennis win probabilities and match analysis
 
-Estimate a player's chance of winning an ATP or WTA match, then compare it with Elo ratings and sportsbook odds. The project includes a Python/SQL data pipeline, a calibrated gradient-boosted model, and a FastAPI browser demo.
+I played tennis for eight years and captained my high school team. When I look at a matchup, one of my first questions is how much the surface matters. A player might have won eight of their last ten matches, but how much does that tell me about a match on clay if most of those wins came on hard courts?
 
-## Run the demo
+I built the original predictor around ATP and WTA match history. MatchPoint puts the estimate next to each player's last ten results, surface record and head-to-head history. Choose **Compare all courts** to see how the same model scores the same two players on hard, clay and grass.
 
-Use Python 3.10 or newer and a virtual environment. Start in a fresh clone so the synthetic demo stays separate from real match data.
+## Run it locally
 
-```bash
-python -m pip install -r requirements.txt
-python cli.py synth --players 120 --matches 6000
-python cli.py elo
-python cli.py train
-python -m uvicorn api.main:app --reload
+Use Python 3.12–3.14. On Windows, run these commands in PowerShell from the repository folder. This works without running a downloaded batch file, changing execution policy, or disabling Smart App Control.
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe connect.py
 ```
 
-Open **http://127.0.0.1:8000** and select two players from the search dropdowns. The API documentation is at **/docs**. The demo uses synthetic players and matches; it does not need an API key or data download.
+Select a local database or season folder as described below, or press Enter for the demo on a fresh install. Once history is configured, start a **historical session** with `.\.venv\Scripts\python.exe desktop.py`. The Windows panel opens a local server and offers an optional masked key field. Select **Open dashboard** for offline use or **Connect and test** to check OpenAI chat and embeddings. Closing the panel stops the server. It requires both saved historical files. A missing file stops startup.
 
-For real data, follow [SETUP.md](SETUP.md).
+On macOS or Linux, run these commands for the demo.
 
-## What it does
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python run.py
+```
 
-- Loads match spreadsheets into SQLite and matches player names to stored identities.
-- Builds 35 features from earlier matches, including recent form, opponent strength, surface results, and Elo.
-- Trains a gradient-boosted classifier and calibrates it on a separate chronological slice.
-- Evaluates predictions with walk-forward backtesting and simple baselines.
-- Shows win probabilities, feature comparisons, and stale-data warnings in the browser.
+Open [MatchPoint](http://127.0.0.1:8001) or the [original predictor](http://127.0.0.1:8001/predictor). Both run in the same process. Stop it with Ctrl+C.
 
-Sportsbook odds are used for comparison, not as model inputs. Missing player history produces a warning or refusal instead of a prediction based only on defaults.
+In demo mode the first launch generates 1,800 fictional matches among 30 players, builds Elo ratings and trains a calibrated gradient-boosted classifier. Later launches reuse the files in `data/demo/`. No API key is needed. The sample results only demonstrate how the app works.
 
-## Results
+## Connect data and an optional API key on Windows
 
-The saved walk-forward run contains **11,921 predictions across 11 test windows**. On the 11,915 predictions with closing odds, the model's Brier score was **0.2260**, compared with **0.2058** for the market baseline. Lower is better, so the model did not outperform that baseline in this run.
+Run `connect.py` as shown above. Drag your original tennis.db file or a folder of Tennis-Data spreadsheets into the terminal and press Enter. If those files are missing, type DOWNLOAD to try retrieving the ATP and WTA seasons from Tennis-Data for 2022 through the end of the available 2026 season. This requires internet access and depends on the source URLs remaining available. If the provider blocks automated downloads, use a folder of season files you are authorized to use. See [Tennis-Data](https://www.tennis-data.co.uk/data.php) for source details and use restrictions. Keep the data and trained model private. Use year filenames like 2025.xlsx for ATP and w2025.xlsx for WTA. Use a folder containing only those season files. The importer keeps player initials and reads the WTA Tier column. Start a fresh import of all seasons to upgrade from a surname-only database. Players sharing an identical abbreviated name may still be indistinguishable. The importer makes a separate working copy under data/history, rebuilds Elo, trains a new classifier and saves the new paths in .env. The original files stay unchanged. Press Enter with no path to reuse saved settings or start with the synthetic demo.
 
-See [the saved output](results/results_2026-08-15.txt) and [results notes](results/README.md). These are historical results, not a fresh evaluation of today's matches.
+Choose Y to enable OpenAI chat and embeddings for this session. The setup asks for the key privately if OPENAI_API_KEY is unset. It sends match evidence and questions to OpenAI when you analyze a matchup. Choose N for a fully offline session. The browser opens automatically. On macOS or Linux use python connect.py in the activated environment.
 
-## Tests
+## Use historical matches
+
+If you already have a matching database and trusted model from this project, copy `.env.example` to `.env` and set these values. Absolute paths work too.
+
+```dotenv
+MATCHPOINT_DATA=local
+TENNIS_DB=tennis.db
+TENNIS_MODEL=model.pkl
+```
+
+Restart the app. If you need to build those files, see [the original data setup](SETUP.md#real-match-data). After training, use `python run.py` with the settings above for the combined app. Use only models you trained or trust, since loading a pickle can execute code. Keep the raw data, credentials and model files out of Git.
+
+## How the analysis works
+
+1. SQLite supplies match records before the selected date. The predictor builds 35 features, including recent form, surface history and opponent strength.
+2. The dashboard calls the same prediction function as the original API. For an explanation, the predictor neutralizes one feature at a time and measures the change in probability. These changes can overlap.
+3. The analyst retrieves methodology notes using TF-IDF and cosine similarity. The default offline summary uses templates and can answer a limited set of questions.
+4. With an LLM enabled, the model can call six tools for predictions, court comparisons, player form, prior meetings, source status and document retrieval. The app checks citation IDs and numeric tokens before displaying the answer. These checks cannot verify the meaning of every sentence.
+
+The reference date filters match history. A historical backtest also needs a model trained only on earlier matches. Selecting a date in the dashboard leaves the fitted model unchanged.
+
+## Optional LLM and dense retrieval
+
+For a session-only key use the desktop panel or the hidden prompt in `connect.py`. For an externally managed provider with `run.py`, set `LLM_ENABLED=true` and supply `LLM_API_KEY` through the process environment. Choose a tool-capable chat model with `LLM_MODEL`. The default base URL targets OpenAI-compatible Chat Completions. To enable dense embeddings, set `EMBEDDING_MODE=api` and choose a supported `EMBEDDING_MODEL`. Restart the app.
+
+The provider receives the question and match evidence. Dense retrieval also sends methodology notes and queries to the embedding endpoint. It caches document vectors in SQLite. Provider usage can incur charges. A failed provider request or rejected answer triggers a labeled offline fallback. Keep this app on localhost as it has no user authentication.
+
+## Results and testing
+
+In the [saved historical backtest](results/results_2026-08-15.txt), the model produced 11,921 predictions across 11 windows. For the 11,915 with closing odds, its Brier score was 0.2260 compared with 0.2058 for the market. Lower is better, so the market performed better in that run. See [model notes](MODEL_NOTES.md) for the tradeoffs.
 
 ```bash
 python tests/test_pipeline.py
 python tests/test_model.py
+python -m unittest tests.test_analyst tests.test_scouting tests.test_integrated tests.test_connect
+python -m tennis_ai.evaluate
 ```
 
-The checks cover name matching, repeat ingestion, point-in-time features, player-order symmetry, calibration bounds, and model behavior on synthetic data.
+For the browser test, install Playwright with `python -m pip install playwright` and its browser with `python -m playwright install chromium`, or set `$env:BROWSER_CHANNEL = "chrome"` for installed Chrome. Run `python tests/browser_smoke.py` against a local offline server on port 8001. The test supports demo and historical sessions. The historical test uses the 2022–2026 WTA data for the predictor.
 
-## Code
+The integration test checks that all three court estimates match the original prediction API. The provider tests use mock HTTP responses. The [retrieval evaluation](results/retrieval.json) uses 12 hand-labeled methodology queries and measures local document retrieval only.
 
-- `ingest/`: source adapters, player matching, SQLite storage, and freshness checks.
-- `model/`: features, Elo, training, baselines, and backtesting.
-- `api/`: FastAPI endpoints and the browser interface.
-- `analysis/`: separate checks of market probabilities.
+## Docker
 
-[Model notes](MODEL_NOTES.md) explain the main choices and limitations.
+```bash
+docker build -t matchpoint .
+docker run --rm -p 127.0.0.1:8001:8001 matchpoint
+```
 
-## Data
-
-The historical run used ATP and WTA spreadsheets from [Tennis-Data](http://www.tennis-data.co.uk/). The source spreadsheets and trained model are not included. Download the data separately and follow its usage terms.
-
-The live API adapter is optional and needs `API_TENNIS_KEY`. It is not required for the offline demo.
+The container uses synthetic data by default. The original CLI and standalone API still work independently. See [setup](SETUP.md) for their commands.

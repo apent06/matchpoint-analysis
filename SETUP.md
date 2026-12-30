@@ -5,7 +5,7 @@
 Use a fresh project folder for the demo. Synthetic data and real match history should be kept in separate folders.
 
 ```bash
-git clone https://github.com/apent06/tennis-ev.git
+git clone --branch matchpoint-ai https://github.com/apent06/tennis-ev.git
 cd tennis-ev
 python -m venv .venv
 ```
@@ -38,7 +38,7 @@ Open http://127.0.0.1:8000. Stop the server with Ctrl+C. If your system uses `py
 
 ## Real match data
 
-Start from a separate checkout with no synthetic database. Install the dependencies as above, then create a `data` folder and download ATP and WTA season spreadsheets from [Tennis-Data](http://www.tennis-data.co.uk/).
+Start from a separate checkout with no synthetic database. Install the dependencies as above, then create a `data` folder and download ATP and WTA season spreadsheets from [Tennis-Data](https://www.tennis-data.co.uk/data.php).
 
 Give WTA files a `w` prefix, such as `w2026.xlsx`; keep ATP filenames such as `2026.xlsx`. The loader uses that prefix to identify the tour.
 
@@ -51,7 +51,7 @@ python cli.py baselines
 python cli.py backtest
 ```
 
-Re-downloading a season and running the loader again updates existing matches instead of duplicating them. Rebuild Elo and retrain after changing the match data. `python cli.py check` reports how old the inputs are.
+Import all seasons into a fresh database if upgrading from the earlier surname-only player keys. Within the same schema, re-downloading a season and running the loader again updates existing matches instead of duplicating them. Rebuild Elo and retrain after changing the match data. `python cli.py check` reports how old the inputs are.
 
 The source spreadsheets are not bundled with the repository. The saved historical results will not necessarily match a run using newer spreadsheets or a different date window. Use `--start` and `--end` with `train` and `backtest` to select an explicit period.
 

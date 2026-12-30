@@ -16,13 +16,14 @@ API key.
 from __future__ import annotations
 
 import csv
+import hashlib
 import glob
 import os
 import random
 import sqlite3
 from datetime import date, timedelta
 
-from .db import normalize_name, now_iso, upsert_matches, upsert_ranking
+from .db import normalize_name, now_iso, slugify, upsert_matches, upsert_ranking
 
 # ------------------------------------------------------------------ helpers --
 
@@ -30,7 +31,7 @@ SERIES_TO_LEVEL = {
     "grand slam": "G", "masters 1000": "M", "masters": "M", "masters cup": "F",
     "atp500": "A", "atp250": "A", "international": "A", "international gold": "A",
     "premier": "A", "wta250": "A", "wta500": "A", "wta1000": "M",
-    "challenger": "C", "itf": "S",
+    "challenger": "C", "itf": "S", "tour championships": "F",
 }
 
 
@@ -71,12 +72,13 @@ def ensure_player(conn: sqlite3.Connection, name: str, tour: str,
     norm = normalize_name(name)
     if not norm:
         return ""
+    # Keep initials in the ID. Surname-only normalization is for fuzzy search.
+    pid = f"{tour.lower()}_{slugify(name).replace('-', '_')}"
     row = conn.execute(
-        "SELECT player_id FROM players WHERE norm_name = ? AND tour = ?", (norm, tour)
+        "SELECT player_id FROM players WHERE player_id = ?", (pid,)
     ).fetchone()
     if row:
         return row["player_id"]
-    pid = f"{tour.lower()}_{norm.replace(' ', '_')}"[:60]
     conn.execute(
         """INSERT OR IGNORE INTO players (player_id, full_name, norm_name, tour, dob, country)
            VALUES (?,?,?,?,?,?)""",
@@ -130,6 +132,17 @@ def load_tennis_data_file(conn: sqlite3.Connection, path: str, tour: str = "ATP"
     if not rows_raw:
         return {"seen": 0, "inserted": 0, "updated": 0}
 
+    # Older files used surname-only keys. Mixing both key formats would duplicate matches.
+    legacy = conn.execute(
+        "SELECT tournament, match_date, winner_name, loser_name, match_key "
+        "FROM matches WHERE source='tennis-data' LIMIT 1"
+    ).fetchone()
+    if legacy:
+        from .db import make_match_key
+        if legacy["match_key"] == make_match_key(
+                legacy["match_date"], legacy["tournament"], legacy["winner_name"], legacy["loser_name"]):
+            raise ValueError("Reimport all seasons into a fresh database to preserve player initials.")
+
     missing = [k for k in ("date", "winner", "loser") if TD_COLUMNS[k] not in rows_raw[0]]
     if missing:
         raise ValueError(
@@ -152,13 +165,18 @@ def load_tennis_data_file(conn: sqlite3.Connection, path: str, tour: str = "ATP"
 
         wid = ensure_player(conn, str(w), tour)
         lid = ensure_player(conn, str(l), tour)
+        if not wid or not lid or wid == lid:
+            raise ValueError(f"Ambiguous players in {path} on {d}: {w} / {l}")
+        identity = "|".join([d, slugify(tournament), *sorted((wid, lid))])
+        key = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:24]
         wg, lg = _games(r)
         court = r.get(TD_COLUMNS["court"])
 
         out.append({
+            "match_key": key,
             "match_date": d,
             "tour": tour,
-            "tour_level": _level(r.get(TD_COLUMNS["series"]), str(tournament)),
+            "tour_level": _level(r.get(TD_COLUMNS["series"]) or r.get("Tier"), str(tournament)),
             "tournament": str(tournament) if tournament else None,
             "round": str(r.get(TD_COLUMNS["round"]) or "") or None,
             "surface": str(surface).strip().title() if surface else None,
@@ -167,7 +185,7 @@ def load_tennis_data_file(conn: sqlite3.Connection, path: str, tour: str = "ATP"
             "winner_rank": _int_or_none(r.get(TD_COLUMNS["wrank"])),
             "loser_rank": _int_or_none(r.get(TD_COLUMNS["lrank"])),
             "score": None,
-            "retirement": "ret" in comment.lower() or "w/o" in comment.lower(),
+            "retirement": comment.lower().strip() in {"retired", "ret", "ret.", "w/o", "walkover", "awarded"},
             "source_event_key": None,
             "best_of": _int_or_none(r.get(TD_COLUMNS["best_of"])),
             "court": str(court).strip().title() if court else None,
@@ -204,7 +222,7 @@ def _store_odds(conn: sqlite3.Connection, matches: list[dict], odds: list[tuple]
     for m, (wo, lo) in zip(matches, odds):
         if wo is None or lo is None:
             continue
-        key = make_match_key(m["match_date"], m.get("tournament", ""),
+        key = m.get("match_key") or make_match_key(m["match_date"], m.get("tournament", ""),
                              m["winner_name"], m["loser_name"])
         conn.execute(
             """INSERT INTO closing_odds VALUES (?,?,?,?)
@@ -236,10 +254,16 @@ def _read_table(path: str) -> list[dict]:
     if path.lower().endswith((".xlsx", ".xls")):
         from openpyxl import load_workbook
         wb = load_workbook(path, read_only=True, data_only=True)
-        ws = wb.active
-        rows = ws.iter_rows(values_only=True)
-        header = [str(h).strip() if h is not None else "" for h in next(rows)]
-        return [dict(zip(header, r)) for r in rows if any(v is not None for v in r)]
+        try:
+            rows = wb.active.iter_rows(values_only=True)
+            header = [str(h).strip() if h is not None else "" for h in next(rows)]
+            if "WTA" in header or "ATP" in header:
+                expected = "WTA" if os.path.basename(path).lower().startswith("w") else "ATP"
+                if expected not in header:
+                    raise ValueError(f"Tour and filename disagree in {path}")
+            return [dict(zip(header, r)) for r in rows if any(v is not None for v in r)]
+        finally:
+            wb.close()
     with open(path, newline="", encoding="utf-8-sig", errors="replace") as f:
         return list(csv.DictReader(f))
 

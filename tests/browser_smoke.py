@@ -1,0 +1,58 @@
+"""Optional Playwright browser smoke check: start the app first, then run this file.
+
+Install: python -m pip install playwright ; python -m playwright install chromium
+Run:     python tests/browser_smoke.py
+"""
+import os
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(headless=True,channel=os.getenv("BROWSER_CHANNEL"))
+    desktop=browser.new_page(viewport={"width":1400,"height":1000})
+    errors=[]
+    desktop.on("pageerror",lambda err:errors.append(str(err)))
+    desktop.goto("http://127.0.0.1:8001",wait_until="networkidle")
+    desktop.locator("#p1 option").first.wait_for(state="attached")
+    desktop.locator("#surface").select_option("Clay")
+    desktop.locator("#submit").click()
+    desktop.locator("#output").wait_for(state="visible",timeout=30000)
+    status=desktop.request.get("http://127.0.0.1:8001/api/status").json()
+    answer=desktop.locator("#answer-text").inner_text().lower()
+    if status["synthetic"]:
+        assert "fictional" in answer
+    else:
+        assert "fictional" not in answer and "Local data" in desktop.locator("#mode-pill").inner_text()
+        assert desktop.locator("#prob1").inner_text().endswith("%")
+        assert desktop.locator("#data-date").inner_text()==status["latest_match"]
+    assert desktop.locator(".court-row").count()==3
+    assert desktop.locator(".streak span").count()==20
+    desktop.locator("#answer-text .citation").first.click()
+    target=desktop.locator("#answer-text .citation").first.get_attribute("href")
+    assert desktop.locator(target).get_attribute("open") is not None
+    desktop.locator('[data-q="What is their head-to-head record?"]').click()
+    desktop.locator("#submit").click()
+    desktop.locator("#output").wait_for(state="visible",timeout=30000)
+    if not status["llm_configured"]:
+        assert "meetings" in desktop.locator("#answer-text").inner_text()
+    assert desktop.locator("#answer-text .citation").count()>0
+    assert not errors,errors
+    mobile=browser.new_page(viewport={"width":390,"height":844},device_scale_factor=1,is_mobile=True,has_touch=True)
+    mobile.goto("http://127.0.0.1:8001",wait_until="networkidle")
+    mobile.locator("#p1 option").first.wait_for(state="attached")
+    mobile.locator("#submit").click()
+    mobile.locator("#output").wait_for(state="visible",timeout=30000)
+    assert mobile.evaluate("document.documentElement.scrollWidth")<=391
+    if not status["synthetic"]:
+        # Exercise the other tour and the original autocomplete and prediction flow.
+        desktop.goto("http://127.0.0.1:8001/predictor",wait_until="domcontentloaded")
+        for field, name in (("#p1","Swiatek"),("#p2","Sabalenka")):
+            desktop.locator(field).fill(name)
+            desktop.locator(".acname").filter(has_text=name).first.click(timeout=5000)
+        with desktop.expect_response("**/predict?*") as reply:
+            desktop.locator("#go").click()
+        assert reply.value.ok, reply.value.text()
+        assert 0 < reply.value.json()["p1_win_probability"] < 1
+        desktop.locator("#out").get_by_text("%",exact=False).first.wait_for(timeout=5000)
+        assert not errors, errors
+    print("Desktop/mobile browser smoke checks passed.")
+    browser.close()

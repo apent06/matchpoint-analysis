@@ -13,6 +13,7 @@ on default values.
 
 from __future__ import annotations
 
+from contextlib import closing
 import os
 import sqlite3
 from datetime import date
@@ -129,73 +130,73 @@ def players(q: str = Query("", description="name fragment"), limit: int = 12):
     first names to show, this context is what lets you tell two similar
     entries apart.
     """
-    conn = db()
-    if len(q.strip()) < 2:
-        return {"players": []}
-    norm = normalize_name(q)
-    rows = conn.execute(
-        """SELECT player_id, full_name, tour FROM players
-           WHERE norm_name LIKE ? OR lower(full_name) LIKE ?
-           ORDER BY length(full_name) LIMIT ?""",
-        (f"%{norm}%", f"%{q.strip().lower()}%", limit),
-    ).fetchall()
+    with closing(db()) as conn:
+        if len(q.strip()) < 2:
+            return {"players": []}
+        norm = normalize_name(q)
+        rows = conn.execute(
+            """SELECT player_id, full_name, tour FROM players
+               WHERE norm_name LIKE ? OR lower(full_name) LIKE ?
+               ORDER BY length(full_name) LIMIT ?""",
+            (f"%{norm}%", f"%{q.strip().lower()}%", limit),
+        ).fetchall()
 
-    today = date.today().isoformat()
-    out = []
-    for r in rows:
-        last = conn.execute(
-            """SELECT match_date, tournament FROM matches
-               WHERE winner_id = :pid OR loser_id = :pid
-               ORDER BY match_date DESC LIMIT 1""",
-            {"pid": r["player_id"]},
-        ).fetchone()
-        n_matches = conn.execute(
-            """SELECT COUNT(*) c FROM matches
-               WHERE winner_id = :pid OR loser_id = :pid""",
-            {"pid": r["player_id"]},
-        ).fetchone()["c"]
-        out.append({
-            "id": r["player_id"],
-            "name": r["full_name"],
-            "tour": r["tour"],
-            "rank": latest_known_rank(conn, r["player_id"], today),
-            "last_match": last["match_date"] if last else None,
-            "last_event": last["tournament"] if last else None,
-            "matches": n_matches,
-        })
-    # most active first, the player you meant is usually the busier one
-    out.sort(key=lambda x: -x["matches"])
-    return {"players": out}
+        today = date.today().isoformat()
+        out = []
+        for r in rows:
+            last = conn.execute(
+                """SELECT match_date, tournament FROM matches
+                   WHERE winner_id = :pid OR loser_id = :pid
+                   ORDER BY match_date DESC LIMIT 1""",
+                {"pid": r["player_id"]},
+            ).fetchone()
+            n_matches = conn.execute(
+                """SELECT COUNT(*) c FROM matches
+                   WHERE winner_id = :pid OR loser_id = :pid""",
+                {"pid": r["player_id"]},
+            ).fetchone()["c"]
+            out.append({
+                "id": r["player_id"],
+                "name": r["full_name"],
+                "tour": r["tour"],
+                "rank": latest_known_rank(conn, r["player_id"], today),
+                "last_match": last["match_date"] if last else None,
+                "last_event": last["tournament"] if last else None,
+                "matches": n_matches,
+            })
+        # most active first, the player you meant is usually the busier one
+        out.sort(key=lambda x: -x["matches"])
+        return {"players": out}
 
 
 @app.get("/health")
 def health():
-    conn = db()
-    row = conn.execute(
-        "SELECT COUNT(*) n, MAX(match_date) newest FROM matches").fetchone()
-    breaches = check_slo(conn)
-    return {
-        "status": "degraded" if breaches else "ok",
-        "matches": row["n"],
-        "newest_match": row["newest"],
-        "slo_breaches": breaches,
-        "model_loaded": os.path.exists(MODEL_PATH),
-    }
+    with closing(db()) as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) n, MAX(match_date) newest FROM matches").fetchone()
+        breaches = check_slo(conn)
+        return {
+            "status": "degraded" if breaches else "ok",
+            "matches": row["n"],
+            "newest_match": row["newest"],
+            "slo_breaches": breaches,
+            "model_loaded": os.path.exists(MODEL_PATH),
+        }
 
 
 @app.get("/freshness")
 def freshness():
-    conn = db()
-    return {"lag_by_tour_level": observed_lag(conn), "slo_breaches": check_slo(conn)}
+    with closing(db()) as conn:
+        return {"lag_by_tour_level": observed_lag(conn), "slo_breaches": check_slo(conn)}
 
 
 @app.get("/player/{name}")
 def player(name: str, as_of: str | None = None):
-    conn = db()
-    pid, full = resolve_player(conn, name)
-    as_of = as_of or date.today().isoformat()
-    form = player_form(conn, pid, n=10, as_of=as_of)
-    return {"player_id": pid, "name": full, **form}
+    with closing(db()) as conn:
+        pid, full = resolve_player(conn, name)
+        as_of = as_of or date.today().isoformat()
+        form = player_form(conn, pid, n=10, as_of=as_of)
+        return {"player_id": pid, "name": full, **form}
 
 
 def latest_known_rank(conn, player_id: str, as_of: str) -> int | None:
@@ -232,98 +233,98 @@ def _predict_core(p1: str, p2: str, surface: str | None = None,
     are Query objects, not values, when a handler is called directly from other
     Python code. Routes stay thin; every internal caller uses this.
     """
-    conn = db()
-    as_of = as_of or date.today().isoformat()
-    id1, name1 = resolve_player(conn, p1)
-    id2, name2 = resolve_player(conn, p2)
-    if id1 == id2:
-        raise HTTPException(400, "p1 and p2 are the same player")
+    with closing(db()) as conn:
+        as_of = as_of or date.today().isoformat()
+        id1, name1 = resolve_player(conn, p1)
+        id2, name2 = resolve_player(conn, p2)
+        if id1 == id2:
+            raise HTTPException(400, "p1 and p2 are the same player")
 
-    fb = build_features(conn, id1, id2, surface, as_of, tour_level,
-                        best_of, court)
-    meta = fb["meta"]
+        fb = build_features(conn, id1, id2, surface, as_of, tour_level,
+                            best_of, court)
+        meta = fb["meta"]
 
-    # Refuse rather than guess. A confident number built on default features is
-    # worse than no number.
-    if meta["p1_gap"] or meta["p2_gap"]:
-        missing = [n for n, g in ((name1, meta["p1_gap"]), (name2, meta["p2_gap"])) if g]
-        raise HTTPException(422, {
-            "error": "insufficient match history",
-            "players_without_data": missing,
-            "detail": "Refusing to predict from default features.",
-        })
+        # Refuse rather than guess. A confident number built on default features is
+        # worse than no number.
+        if meta["p1_gap"] or meta["p2_gap"]:
+            missing = [n for n, g in ((name1, meta["p1_gap"]), (name2, meta["p2_gap"])) if g]
+            raise HTTPException(422, {
+                "error": "insufficient match history",
+                "players_without_data": missing,
+                "detail": "Refusing to predict from default features.",
+            })
 
-    m = model()
-    x = [[fb["features"][n] for n in FEATURE_NAMES]]
-    from model.train import predict_calibrated
-    p = float(predict_calibrated(m["model"], x)[0])
+        m = model()
+        x = [[fb["features"][n] for n in FEATURE_NAMES]]
+        from model.train import predict_calibrated
+        p = float(predict_calibrated(m["model"], x)[0])
 
-    warnings, confidence = [], "high"
+        warnings, confidence = [], "high"
 
-    for who, tier, days, stretched, frm, to in (
-        (name1, meta["p1_stale_tier"], meta["p1_days_since"],
-         meta["p1_window_stretched"], meta["p1_form_from"], meta["p1_form_to"]),
-        (name2, meta["p2_stale_tier"], meta["p2_days_since"],
-         meta["p2_window_stretched"], meta["p2_form_from"], meta["p2_form_to"]),
-    ):
-        # A long gap is not the same as a slightly old record. Say which.
-        if tier == "hard":
-            warnings.append(
-                f"{who} hasn't played in {days} days — form from before a long "
-                f"break may not carry over")
+        for who, tier, days, stretched, frm, to in (
+            (name1, meta["p1_stale_tier"], meta["p1_days_since"],
+             meta["p1_window_stretched"], meta["p1_form_from"], meta["p1_form_to"]),
+            (name2, meta["p2_stale_tier"], meta["p2_days_since"],
+             meta["p2_window_stretched"], meta["p2_form_from"], meta["p2_form_to"]),
+        ):
+            # A long gap is not the same as a slightly old record. Say which.
+            if tier == "hard":
+                warnings.append(
+                    f"{who} hasn't played in {days} days — form from before a long "
+                    f"break may not carry over")
+                confidence = "low"
+            elif tier == "soft":
+                warnings.append(f"{who}'s last match was {days} days ago")
+                if confidence == "high":
+                    confidence = "medium"
+            if stretched and frm and to:
+                warnings.append(
+                    f"{who}'s last 10 matches span {frm} to {to} — a thin schedule, "
+                    f"so this is less 'recent form' than it looks")
+                confidence = "low"
+
+        if fb["features"]["min_season_matches"] < 10:
+            warnings.append("thin season history for at least one player")
             confidence = "low"
-        elif tier == "soft":
-            warnings.append(f"{who}'s last match was {days} days ago")
+        if fb["features"]["min_surface_n"] < 5:
+            warnings.append(f"limited {surface or 'surface'} sample")
             if confidence == "high":
                 confidence = "medium"
-        if stretched and frm and to:
-            warnings.append(
-                f"{who}'s last 10 matches span {frm} to {to} — a thin schedule, "
-                f"so this is less 'recent form' than it looks")
-            confidence = "low"
+        r1 = meta["p1_rank"] or latest_known_rank(conn, id1, as_of)
+        r2 = meta["p2_rank"] or latest_known_rank(conn, id2, as_of)
 
-    if fb["features"]["min_season_matches"] < 10:
-        warnings.append("thin season history for at least one player")
-        confidence = "low"
-    if fb["features"]["min_surface_n"] < 5:
-        warnings.append(f"limited {surface or 'surface'} sample")
-        if confidence == "high":
-            confidence = "medium"
-    r1 = meta["p1_rank"] or latest_known_rank(conn, id1, as_of)
-    r2 = meta["p2_rank"] or latest_known_rank(conn, id2, as_of)
+        if not r1 or not r2:
+            warnings.append("missing ranking for at least one player")
 
-    if not r1 or not r2:
-        warnings.append("missing ranking for at least one player")
+        from model.explain import explain, side_by_side
+        try:
+            expl = explain(m["model"], fb["features"])
+            comp = side_by_side(conn, id1, id2, surface, as_of)
+        except Exception:
+            expl, comp = None, None       # explanation is a nicety, never fatal
 
-    from model.explain import explain, side_by_side
-    try:
-        expl = explain(m["model"], fb["features"])
-        comp = side_by_side(conn, id1, id2, surface, as_of)
-    except Exception:
-        expl, comp = None, None       # explanation is a nicety, never fatal
-
-    return Prediction(
-        explanation=expl, comparison=comp,
-        p1=name1, p2=name2, surface=surface, as_of=as_of,
-        p1_win_probability=round(p, 4),
-        fair_odds_p1=round(1 / p, 3) if p > 0 else 999.0,
-        fair_odds_p2=round(1 / (1 - p), 3) if p < 1 else 999.0,
-        confidence=confidence,
-        warnings=warnings,
-        freshness={
-            "p1_days_since_last_match": meta["p1_days_since"],
-            "p2_days_since_last_match": meta["p2_days_since"],
-            "p1_form_span": f'{meta["p1_form_from"]} to {meta["p1_form_to"]}'
-                            if meta["p1_form_from"] else None,
-            "p2_form_span": f'{meta["p2_form_from"]} to {meta["p2_form_to"]}'
-                            if meta["p2_form_from"] else None,
-            "p1_rank": r1, "p2_rank": r2,
-            "p1_elo": meta.get("p1_elo"), "p2_elo": meta.get("p2_elo"),
-            "p1_elo_surface": meta.get("p1_elo_surface"),
-            "p2_elo_surface": meta.get("p2_elo_surface"),
-            "serve_stats_available": meta.get("serve_stats_available"),
-        },
-    )
+        return Prediction(
+            explanation=expl, comparison=comp,
+            p1=name1, p2=name2, surface=surface, as_of=as_of,
+            p1_win_probability=round(p, 4),
+            fair_odds_p1=round(1 / p, 3) if p > 0 else 999.0,
+            fair_odds_p2=round(1 / (1 - p), 3) if p < 1 else 999.0,
+            confidence=confidence,
+            warnings=warnings,
+            freshness={
+                "p1_days_since_last_match": meta["p1_days_since"],
+                "p2_days_since_last_match": meta["p2_days_since"],
+                "p1_form_span": f'{meta["p1_form_from"]} to {meta["p1_form_to"]}'
+                                if meta["p1_form_from"] else None,
+                "p2_form_span": f'{meta["p2_form_from"]} to {meta["p2_form_to"]}'
+                                if meta["p2_form_from"] else None,
+                "p1_rank": r1, "p2_rank": r2,
+                "p1_elo": meta.get("p1_elo"), "p2_elo": meta.get("p2_elo"),
+                "p1_elo_surface": meta.get("p1_elo_surface"),
+                "p2_elo_surface": meta.get("p2_elo_surface"),
+                "serve_stats_available": meta.get("serve_stats_available"),
+            },
+        )
 
 
 @app.get("/predict", response_model=Prediction)

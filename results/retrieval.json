@@ -1,0 +1,150 @@
+{
+  "evaluation": "Small hand-labeled local TF-IDF retrieval and offline summary checks",
+  "query_count": 12,
+  "recall_at_3": 1.0,
+  "top_1_accuracy": 0.9166666666666666,
+  "mrr_at_3": 0.9583333333333334,
+  "cases": [
+    {
+      "question": "How is data leakage prevented?",
+      "expected": "point_in_time",
+      "top3": [
+        "point_in_time",
+        "freshness"
+      ],
+      "rank": 1
+    },
+    {
+      "question": "What does the Brier score measure?",
+      "expected": "calibration",
+      "top3": [
+        "calibration",
+        "results"
+      ],
+      "rank": 1
+    },
+    {
+      "question": "What features does gradient boosting use?",
+      "expected": "model",
+      "top3": [
+        "model",
+        "form",
+        "point_in_time"
+      ],
+      "rank": 1
+    },
+    {
+      "question": "How are contribution values calculated?",
+      "expected": "sensitivity",
+      "top3": [
+        "sensitivity"
+      ],
+      "rank": 1
+    },
+    {
+      "question": "How do stale or missing records affect confidence?",
+      "expected": "freshness",
+      "top3": [
+        "freshness",
+        "form",
+        "h2h"
+      ],
+      "rank": 1
+    },
+    {
+      "question": "What does clay surface win rate mean?",
+      "expected": "surface",
+      "top3": [
+        "surface",
+        "calibration",
+        "elo"
+      ],
+      "rank": 1
+    },
+    {
+      "question": "What is recent form and season record?",
+      "expected": "form",
+      "top3": [
+        "form",
+        "model",
+        "surface"
+      ],
+      "rank": 1
+    },
+    {
+      "question": "How is head-to-head history counted?",
+      "expected": "h2h",
+      "top3": [
+        "h2h",
+        "model",
+        "freshness"
+      ],
+      "rank": 1
+    },
+    {
+      "question": "Did the model beat closing odds in the saved evaluation?",
+      "expected": "results",
+      "top3": [
+        "results",
+        "point_in_time",
+        "model"
+      ],
+      "rank": 1
+    },
+    {
+      "question": "Are these fictional synthetic demo players?",
+      "expected": "demo",
+      "top3": [
+        "demo",
+        "elo"
+      ],
+      "rank": 1
+    },
+    {
+      "question": "How does the Elo baseline work?",
+      "expected": "elo",
+      "top3": [
+        "elo",
+        "demo",
+        "model"
+      ],
+      "rank": 1
+    },
+    {
+      "question": "How are retrieved documents used for grounding?",
+      "expected": "retrieval",
+      "top3": [
+        "elo",
+        "retrieval"
+      ],
+      "rank": 2
+    }
+  ],
+  "offline_summaries": [
+    {
+      "question": "Who has the advantage and why?",
+      "has_valid_source_ids": true,
+      "explicit_synthetic_label": true,
+      "analysis_mode": "offline evidence summary"
+    },
+    {
+      "question": "Compare their recent form and surface records.",
+      "has_valid_source_ids": true,
+      "explicit_synthetic_label": true,
+      "analysis_mode": "offline evidence summary"
+    },
+    {
+      "question": "What is their head-to-head record?",
+      "has_valid_source_ids": true,
+      "explicit_synthetic_label": true,
+      "analysis_mode": "offline evidence summary"
+    },
+    {
+      "question": "How is data leakage prevented?",
+      "has_valid_source_ids": true,
+      "explicit_synthetic_label": true,
+      "analysis_mode": "offline evidence summary"
+    }
+  ],
+  "limits": "Not a live LLM, semantic factuality, real-match accuracy, production or investment evaluation."
+}

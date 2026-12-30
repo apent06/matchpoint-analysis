@@ -31,7 +31,6 @@ import time
 from abc import ABC, abstractmethod
 from datetime import date, timedelta
 
-import requests
 
 SURFACE_MAP = {
     "hard": "Hard", "clay": "Clay", "grass": "Grass", "carpet": "Carpet",
@@ -104,9 +103,11 @@ class ApiTennisSource(MatchSource):
         if not self.api_key:
             raise RuntimeError("Set API_TENNIS_KEY in the environment.")
         self.timeout = timeout
+        import requests
         self.session = requests.Session()
 
     def _get(self, params: dict, retries: int = 3) -> dict:
+        import requests
         params = {**params, "APIkey": self.api_key}
         for attempt in range(retries):
             try:

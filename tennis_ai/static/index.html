@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tennis Match Analyst</title>
+<link rel="stylesheet" href="/static/style.css">
+<script defer src="/static/app.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="container top-inner">
+    <div class="brand"><span class="brand-ball" aria-hidden="true"></span><span>Match<span class="accent">Point</span><small>Aashish Pentela</small></span></div>
+    <div class="top-right"><a href="/predictor" style="color:white;font-size:13px">Predictor</a><span id="mode-pill" class="pill">Loading data</span><a href="/docs" target="_blank" rel="noopener" class="api-link">API docs ↗</a></div>
+  </div>
+</header>
+<main class="container">
+ <section class="intro">
+  <div><h1>Analyze a matchup</h1><p id="data-note">Ask questions backed by the match database and prediction model.</p></div>
+  <div class="date-summary"><span>Data through</span><strong id="data-date">—</strong></div>
+ </section>
+ <div class="workspace">
+  <aside class="control card">
+   <h2>Match setup</h2>
+   <form id="analysis-form">
+    <label for="query1">Player 1</label>
+    <div class="player-input"><input id="query1" autocomplete="off" placeholder="Search player…" aria-label="Search player 1"><select id="p1" required aria-label="Choose player 1"></select></div>
+    <div class="vs"><span></span> VS <span></span></div>
+    <label for="query2">Player 2</label>
+    <div class="player-input"><input id="query2" autocomplete="off" placeholder="Search player…" aria-label="Search player 2"><select id="p2" required aria-label="Choose player 2"></select></div>
+    <div class="field"><label for="surface">Court surface</label><select id="surface"><option>Hard</option><option>Clay</option><option>Grass</option></select></div>
+    <div class="field"><label for="as-of">Reference date</label><input id="as-of" type="date" required><small>Filters match history. The connected model is not retrained.</small></div>
+    <label for="question">Ask a question</label>
+    <textarea id="question" rows="4" maxlength="750" required placeholder="Why is one player favored?">Does the favorite change across hard, clay and grass?</textarea>
+    <div class="suggestions">
+      <button type="button" data-q="Does the favorite change across hard, clay and grass?">Compare all courts</button>
+      <button type="button" data-q="Compare their recent form and surface records.">Recent form</button>
+      <button type="button" data-q="What is their head-to-head record?">Head-to-head</button>
+      <button type="button" data-q="How does the model handle calibration and data leakage?">Model methodology</button>
+    </div>
+    <button id="submit" type="submit" class="primary">Analyze matchup <span aria-hidden="true">→</span></button>
+    <p role="alert" id="error" hidden></p>
+   </form>
+  </aside>
+  <section class="results" aria-live="polite">
+    <div id="initial" class="card initial">
+      <div class="court" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+      <h2>Who has the edge?</h2><p>Select two players and run an analysis to compare historical form, predicted win probabilities and the underlying evidence.</p>
+    </div>
+    <div id="loading" class="card initial" hidden><div class="spinner"></div><h2>Analyzing the match</h2><p>Collecting prediction, match records and relevant methodology.</p></div>
+    <div id="output" hidden>
+      <section class="card prediction">
+       <div class="section-head"><h2>Win probability</h2><span id="surface-label" class="small-pill"></span></div>
+       <div class="players"><div><p id="name1"></p><strong id="prob1">—</strong></div><div class="right"><p id="name2"></p><strong id="prob2">—</strong></div></div>
+       <div class="probbar" aria-label="Predicted win probability"><div id="bar1"></div><div id="bar2"></div></div>
+       <div class="method"><span id="method"></span><span id="confidence"></span></div>
+       <p id="prediction-note" class="muted"></p>
+      </section>
+      <section id="courts" class="card" hidden>
+       <h2>Same players, different courts</h2><p id="court-caption"></p><div id="court-rows"></div>
+      </section>
+      <section class="card compare">
+        <div class="section-head"><h2>Recent form</h2><span class="muted">Oldest to newest</span></div>
+        <div id="streaks"></div>
+        <div class="section-head"><h2>Match history</h2><span class="muted">Before selected date</span></div>
+        <table><thead><tr><th>Metric</th><th id="col1"></th><th id="col2"></th></tr></thead><tbody id="comparison"></tbody></table>
+      </section>
+      <section class="card answer">
+       <div class="section-head"><h2>Analysis</h2><span id="analysis-mode" class="small-pill"></span></div>
+       <div id="answer-text" class="answer-text"></div>
+       <div id="warnings" hidden></div>
+      </section>
+      <section class="card evidence">
+        <div class="section-head"><h2>Evidence &amp; tool trace</h2><span id="source-count" class="muted"></span></div>
+        <p class="muted" id="retrieval-method"></p><div id="sources"></div>
+        <details class="trace"><summary>Tool calls and execution details</summary><div id="tools"></div></details>
+      </section>
+    </div>
+  </section>
+ </div>
+ <footer>Historical data and probabilistic estimates only. Predictions are not guarantees.</footer>
+</main>
+</body>
+</html>

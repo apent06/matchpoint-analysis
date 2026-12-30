@@ -45,10 +45,10 @@ def main():
 
     url = "http://127.0.0.1:8001"
     root = tk.Tk()
-    root.title("MatchPoint | Local session")
+    root.title("MatchPoint Analysis | Local session")
     panel = ttk.Frame(root, padding=22)
     panel.pack(fill="both", expand=True)
-    ttk.Label(panel, text="MatchPoint", font=("Segoe UI", 18, "bold")).pack(anchor="w")
+    ttk.Label(panel, text="MatchPoint Analysis", font=("Segoe UI", 18, "bold")).pack(anchor="w")
     status = tk.StringVar(value="Historical data ready. OpenAI is offline.")
     ttk.Label(panel, textvariable=status, wraplength=460).pack(anchor="w", pady=10)
     ttk.Label(panel, text="OpenAI API key (optional, held in memory until you stop the app)").pack(anchor="w")
@@ -56,7 +56,7 @@ def main():
     entry.pack(fill="x", pady=8)
     ttk.Label(panel, wraplength=455, text=(
         "Connecting sends a test prompt and methodology notes to OpenAI. "
-        "Analysis sends questions and match evidence. API charges may apply. "
+        "Analysis sends recent questions and match evidence. API charges may apply. "
         "Leave blank to keep using the offline model."
     )).pack(anchor="w")
 

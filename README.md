@@ -1,8 +1,14 @@
-# MatchPoint | Tennis win probabilities and match analysis
+# MatchPoint Analysis
 
 I played tennis for eight years and captained my high school team. When I look at a matchup, one of my first questions is how much the surface matters. A player might have won eight of their last ten matches, but how much does that tell me about a match on clay if most of those wins came on hard courts?
 
-I built the original predictor around ATP and WTA match history. MatchPoint puts the estimate next to each player's last ten results, surface record and head-to-head history. Choose **Compare all courts** to see how the same model scores the same two players on hard, clay and grass.
+I built the original predictor around ATP and WTA match history. MatchPoint Analysis puts the estimate next to each player's last ten results, surface record and head-to-head history. Choose **Compare courts** to see how the same model scores the same two players on hard, clay and grass.
+
+## Chat about a matchup
+
+Choose two players from the same tour and a reference date. Type a question or select a suggested question. Press Enter to send or Shift+Enter for a new line. Try “Who is favored?”, “Why?” and “What about grass?” Click a citation to inspect the supporting record. The latest forecast and comparison tables appear below the chat.
+
+Offline answers cover predictions, ratings, confidence, past meetings, form, surfaces and model methodology. The page keeps the last 30 turns in memory and uses up to eight recent questions for context. New chat, a player or date change, or a reload clears the conversation. If you enable OpenAI, your question, recent questions and match evidence go to the provider.
 
 ## Run it locally
 
@@ -24,7 +30,7 @@ python3 -m venv .venv
 .venv/bin/python run.py
 ```
 
-Open [MatchPoint](http://127.0.0.1:8001) or the [original predictor](http://127.0.0.1:8001/predictor). Both run in the same process. Stop it with Ctrl+C.
+Open [MatchPoint Analysis](http://127.0.0.1:8001) or the [predictor](http://127.0.0.1:8001/predictor). Both run in the same process. Stop it with Ctrl+C.
 
 In demo mode the first launch generates 1,800 fictional matches among 30 players, builds Elo ratings and trains a calibrated gradient-boosted classifier. Later launches reuse the files in `data/demo/`. No API key is needed. The sample results only demonstrate how the app works.
 
@@ -49,7 +55,7 @@ Restart the app. If you need to build those files, see [the original data setup]
 ## How the analysis works
 
 1. SQLite supplies match records before the selected date. The predictor builds 35 features, including recent form, surface history and opponent strength.
-2. The dashboard calls the same prediction function as the original API. For an explanation, the predictor neutralizes one feature at a time and measures the change in probability. These changes can overlap.
+2. The dashboard and predictor score both player orders, convert both probabilities to the first player's perspective and average them. Swapping players preserves the forecast. The explanation measures how much each estimate changes when one feature is set to neutral. These changes can overlap.
 3. The analyst retrieves methodology notes using TF-IDF and cosine similarity. The default offline summary uses templates and can answer a limited set of questions.
 4. With an LLM enabled, the model can call six tools for predictions, court comparisons, player form, prior meetings, source status and document retrieval. The app checks citation IDs and numeric tokens before displaying the answer. These checks cannot verify the meaning of every sentence.
 

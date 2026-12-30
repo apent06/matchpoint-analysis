@@ -30,7 +30,7 @@ from model.train import load_model
 DB_PATH = os.environ.get("TENNIS_DB", "tennis.db")
 MODEL_PATH = os.environ.get("TENNIS_MODEL", "model.pkl")
 
-app = FastAPI(title="Tennis EV API", version="1.0.0")
+app = FastAPI(title="MatchPoint Analysis | Predictor", version="1.0.0")
 _model_cache: dict | None = None
 
 
@@ -63,6 +63,7 @@ class Prediction(BaseModel):
 
 
 def resolve_player(conn, name_or_id: str) -> tuple[str, str]:
+    name_or_id = name_or_id.strip()
     row = conn.execute(
         "SELECT player_id, full_name FROM players WHERE player_id = ?", (name_or_id,)
     ).fetchone()
@@ -73,6 +74,9 @@ def resolve_player(conn, name_or_id: str) -> tuple[str, str]:
     rows = conn.execute(
         "SELECT player_id, full_name, tour FROM players WHERE norm_name = ?", (norm,)
     ).fetchall()
+    exact = [r for r in rows if r["full_name"].casefold() == name_or_id.casefold()]
+    if len(exact) == 1:
+        return exact[0]["player_id"], exact[0]["full_name"]
     if len(rows) == 1:
         return rows[0]["player_id"], rows[0]["full_name"]
     if len(rows) > 1:
@@ -96,6 +100,7 @@ def resolve_player(conn, name_or_id: str) -> tuple[str, str]:
         cands.sort(key=lambda x: -x["matches"])
         raise HTTPException(409, {
             "error": f"more than one player is called {name_or_id}",
+            "query": name_or_id,
             "detail": "Pick one from the dropdown, which sends the exact player.",
             "candidates": cands,
         })
@@ -190,11 +195,23 @@ def freshness():
         return {"lag_by_tour_level": observed_lag(conn), "slo_breaches": check_slo(conn)}
 
 
+def reference_date(value: str | None) -> str:
+    if value is None:
+        return date.today().isoformat()
+    try:
+        day = date.fromisoformat(value)
+    except ValueError as error:
+        raise HTTPException(422, "Use a valid date in YYYY-MM-DD format.") from error
+    if day > date.today():
+        raise HTTPException(422, "Reference date cannot be in the future.")
+    return day.isoformat()
+
+
 @app.get("/player/{name}")
 def player(name: str, as_of: str | None = None):
     with closing(db()) as conn:
         pid, full = resolve_player(conn, name)
-        as_of = as_of or date.today().isoformat()
+        as_of = reference_date(as_of)
         form = player_form(conn, pid, n=10, as_of=as_of)
         return {"player_id": pid, "name": full, **form}
 
@@ -234,11 +251,19 @@ def _predict_core(p1: str, p2: str, surface: str | None = None,
     Python code. Routes stay thin; every internal caller uses this.
     """
     with closing(db()) as conn:
-        as_of = as_of or date.today().isoformat()
+        as_of = reference_date(as_of)
         id1, name1 = resolve_player(conn, p1)
         id2, name2 = resolve_player(conn, p2)
         if id1 == id2:
             raise HTTPException(400, "p1 and p2 are the same player")
+        tours = conn.execute(
+            "SELECT DISTINCT tour FROM players WHERE player_id IN (?, ?) AND tour IS NOT NULL",
+            (id1, id2),
+        ).fetchall()
+        if len(tours) > 1:
+            raise HTTPException(422, "Select players from the same tour.")
+        if best_of is None and tour_level == "G" and tours and tours[0]["tour"] == "ATP":
+            best_of = 5
 
         fb = build_features(conn, id1, id2, surface, as_of, tour_level,
                             best_of, court)
@@ -342,14 +367,16 @@ def predict(
 
 @app.get("/edge")
 def edge(
-    p1: str, p2: str, odds_p1: float, odds_p2: float,
+    p1: str, p2: str, odds_p1: float = Query(gt=1, allow_inf_nan=False),
+    odds_p2: float = Query(gt=1, allow_inf_nan=False),
     surface: str | None = None, tour_level: str | None = None,
-    bankroll: float = 1000.0,
+    bankroll: float = Query(1000.0, ge=0, allow_inf_nan=False),
+    as_of: str | None = None,
 ):
     """Compare the model against a quoted price and size a quarter-Kelly stake."""
     from model.backtest import KELLY_FRACTION, devig_two_way, kelly_stake
 
-    pred = _predict_core(p1, p2, surface, tour_level)
+    pred = _predict_core(p1, p2, surface, tour_level, as_of)
     p = pred.p1_win_probability
     fair1, fair2 = devig_two_way(odds_p1, odds_p2)
 

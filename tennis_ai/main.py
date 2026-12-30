@@ -2,7 +2,7 @@
 from __future__ import annotations
 from datetime import date
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI, HTTPException, Query
@@ -21,6 +21,7 @@ class AnalyzeRequest(BaseModel):
     surface: Literal["Hard","Clay","Grass"]="Hard"
     as_of: date|None=None
     question: str=Field(min_length=2,max_length=750)
+    history: list[Annotated[str,Field(min_length=2,max_length=750)]]=Field(default_factory=list,max_length=8)
 
 def create_app(settings:Settings|None=None,*,llm_transport:httpx.BaseTransport|None=None,predictor_transport:httpx.BaseTransport|None=None)->FastAPI:
     settings=settings or Settings.from_env()
@@ -33,7 +34,7 @@ def create_app(settings:Settings|None=None,*,llm_transport:httpx.BaseTransport|N
         app.state.provider=(settings, app.state.llm, app.state.index)
         yield
 
-    app=FastAPI(title="Tennis Match Analyst",version="1.0.0",lifespan=lifespan)
+    app=FastAPI(title="MatchPoint Analysis",version="1.0.0",lifespan=lifespan)
     static=Path(__file__).with_name("static")
     app.mount("/static",StaticFiles(directory=static),name="static")
 
@@ -47,8 +48,9 @@ def create_app(settings:Settings|None=None,*,llm_transport:httpx.BaseTransport|N
                 "embedding_mode":settings.embedding_mode,"model":settings.llm_model if settings.llm_enabled else None}
 
     @app.get("/api/players")
-    def players(q:str=Query("",max_length=120),limit:int=Query(30,ge=1,le=100)):
-        return {"players":app.state.data.players(q,limit)}
+    def players(q:str=Query("",max_length=120),limit:int=Query(30,ge=1,le=100),
+                tour:Literal["ATP","WTA"]|None=None):
+        return {"players":app.state.data.players(q,limit,tour)}
 
     @app.post("/api/analyze")
     def analyze(req:AnalyzeRequest):
@@ -60,7 +62,7 @@ def create_app(settings:Settings|None=None,*,llm_transport:httpx.BaseTransport|N
         as_of=req.as_of.isoformat() if req.as_of else latest
         if settings.data_mode=="connected" and req.as_of and req.as_of>date.today():raise HTTPException(422,"Reference date cannot be in the future.")
         try:
-            return AnalystRun(app.state.data,index,llm,settings,req.p1,req.p2,req.surface,as_of,question).run()
+            return AnalystRun(app.state.data,index,llm,settings,req.p1,req.p2,req.surface,as_of,question,req.history).run()
         except DataError as exc:
             raise HTTPException(422,str(exc)) from exc
 

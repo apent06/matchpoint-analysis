@@ -94,6 +94,40 @@ class AnalystTests(unittest.TestCase):
             d=c.post("/api/analyze",json={**DEFAULT,"question":"What is their head-to-head history?"}).json()
             self.assertIn("meetings",d["answer"])
             self.assertIn("E5",d["citations"])
+    def test_followup_recomputes_evidence_for_new_surface(self):
+        with self.app() as client:
+            result=client.post("/api/analyze",json={**DEFAULT,
+                "question":"What about grass?", "history":["What is their head-to-head record?"]}).json()
+            self.assertEqual(result["surface"],"Grass")
+            self.assertIn("meetings",result["answer"])
+            self.assertEqual(result["head_to_head"]["surface"],"Grass")
+            self.assertIn("on grass",result["answer"])
+            last=result["head_to_head"]["last_on_surface"]
+            if last:
+                self.assertEqual(last["surface"],"Grass")
+                self.assertIn(last["match_date"],result["answer"])
+            else:
+                self.assertIn("no recorded meetings",result["answer"])
+            self.assertIn("E5",result["citations"])
+            self.assertEqual(client.post("/api/analyze",json={**DEFAULT,"history":["Why?"]*9}).status_code,422)
+    def test_chat_does_not_invent_live_news(self):
+        with self.app() as client:
+            result=client.post("/api/analyze",json={**DEFAULT,"question":"Any injury news?"}).json()
+            self.assertIn("I can help",result["answer"])
+            self.assertNotIn("favors",result["answer"])
+    def test_tour_filters(self):
+        with self.app() as client:
+            self.assertEqual(len(client.get("/api/players?tour=ATP").json()["players"]),8)
+            self.assertEqual(client.get("/api/players?tour=WTA&q=Alex").json()["players"],[])
+            self.assertEqual(client.get("/api/players?tour=unknown").status_code,422)
+    def test_conversation_topics(self):
+        from tennis_ai.conversation import interpret
+        for question, topic in [("When did they last meet?", "h2h"),
+                                ("What are their Elo ratings?", "ratings"),
+                                ("What is Elo?", "method"),
+                                ("Who has a better win rate?", "form"),
+                                ("Why?", "prediction")]:
+            self.assertEqual(interpret(question, [], "Hard"), (topic,"Hard"))
     def test_api_rejects_same_player_and_cross_field(self):
         with self.app() as c:
             for changes in ({"p2":"demo-01"},{"surface":"Carpet"},{"p2":"missing"},{"question":" "},{"as_of":"not-date"}):

@@ -90,28 +90,33 @@ class TennisData:
                 raise DataError("Mixed synthetic and historical matches detected. Use a separate database for each dataset.")
             self.synthetic=settings.data_mode=="demo" or bool(synthetic)
 
-    def players(self, query: str="",limit: int=30) -> list[dict]:
+    def players(self, query: str="",limit: int=30,tour: str|None=None) -> list[dict]:
         query = query.strip()
         # Escape SQL LIKE metacharacters; all user input is bound, not interpolated.
         like = "%" + query.replace("\\","\\\\").replace("%","\\%").replace("_","\\_") + "%"
         with closing(open_readonly(self.settings.db_path)) as conn:
             if not query and not self.synthetic:
-                # Default to active players from one tour so the initial matchup works.
+                # Rank within each tour so an unfiltered list includes both tours.
                 rows = conn.execute("""
                     WITH appearances AS (
                         SELECT winner_id AS pid FROM matches
                         UNION ALL SELECT loser_id FROM matches
+                    ), ranked AS (
+                        SELECT player_id AS id, full_name AS name, tour,
+                               ROW_NUMBER() OVER (PARTITION BY tour ORDER BY COUNT(*) DESC, player_id) AS pos
+                        FROM players JOIN appearances ON pid = player_id
+                        WHERE (? IS NULL OR tour = ?)
+                        GROUP BY player_id
                     )
-                    SELECT player_id AS id, full_name AS name, tour
-                    FROM players JOIN appearances ON pid = player_id
-                    GROUP BY player_id ORDER BY tour, COUNT(*) DESC, player_id LIMIT ?
-                """, (min(max(limit, 1), 100),)).fetchall()
+                    SELECT id, name, tour FROM ranked ORDER BY (pos-1)/2, tour, pos LIMIT ?
+                """, (tour,tour,min(max(limit, 1), 100))).fetchall()
                 return [dict(r) for r in rows]
             rows = conn.execute("""
                 SELECT player_id AS id, full_name AS name, tour
-                FROM players WHERE full_name LIKE ? ESCAPE '\\' OR player_id = ?
+                FROM players WHERE (full_name LIKE ? ESCAPE '\\' OR player_id = ?)
+                AND (? IS NULL OR tour = ?)
                 ORDER BY full_name, player_id LIMIT ?
-            """,(like,query,min(max(limit,1),100))).fetchall()
+            """,(like,query,tour,tour,min(max(limit,1),100))).fetchall()
         return [dict(r) for r in rows]
 
     def player(self, pid: str) -> dict:
@@ -123,10 +128,14 @@ class TennisData:
 
     def status(self) -> dict:
         with closing(open_readonly(self.settings.db_path)) as conn:
-            n, latest = conn.execute("SELECT COUNT(DISTINCT match_key), MAX(match_date) FROM matches").fetchone()
+            n, first, latest = conn.execute("SELECT COUNT(DISTINCT match_key), MIN(match_date), MAX(match_date) FROM matches").fetchone()
             players = conn.execute("SELECT COUNT(*) FROM players").fetchone()[0]
+            tours = [r[0] for r in conn.execute("SELECT DISTINCT tour FROM players WHERE tour IN ('ATP','WTA') ORDER BY tour")]
         reference = (date.fromisoformat(latest)+timedelta(days=1)).isoformat() if latest else None
+        if reference and self.settings.data_mode == "connected":
+            reference = min(reference, date.today().isoformat())
         return {"data_mode":self.settings.data_mode,"synthetic":self.synthetic,
+                "tours":tours,"earliest_match":first,"today":date.today().isoformat(),
                 "matches":n,"players":players,"latest_match":latest,"reference_date":reference,
                 "predictor": "Synthetic surface Elo baseline (not the trained tennis-ev model)" if self.settings.data_mode=="demo"
                 else "Existing tennis-ev /predict API"}
@@ -172,7 +181,9 @@ class TennisData:
         def record(rows):
             w = sum(r["winner_id"]==p1 for r in rows)
             return {"p1_wins":w,"p2_wins":len(rows)-w,"matches":len(rows)}
-        return {"overall":record(rows),"surface":surface,"on_surface":record(surface_rows),"as_of":as_of}
+        return {"overall":record(rows),"surface":surface,"on_surface":record(surface_rows),"as_of":as_of,
+                "last_meeting":rows[-1] if rows else None,
+                "last_on_surface":surface_rows[-1] if surface_rows else None}
 
     def predict(self, p1: str, p2: str, surface: str, as_of: str) -> dict:
         if self.settings.data_mode == "demo":
@@ -203,6 +214,8 @@ class TennisData:
                                     "delta_pp":round(100*delta,2),"favours":1 if delta>0 else 2})
             return {"probability_p1":round(probability,4),"probability_p2":round(1-probability,4),
                     "method":"Existing calibrated gradient-boosted classifier",
+                    "ratings":{k:v["freshness"][k] for k in ("p1_rank","p2_rank","p1_elo","p2_elo","p1_elo_surface","p2_elo_surface")
+                               if (v.get("freshness") or {}).get(k) is not None},
                     "confidence":str(v.get("confidence","unknown")),
                     "warnings":[str(w)[:300] for w in v.get("warnings",[])[:8]],
                     "factors":factors,"as_of":as_of,

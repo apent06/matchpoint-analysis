@@ -22,7 +22,15 @@ class IntegrationTests(unittest.TestCase):
                     **params, "question":"Compare all surfaces"
                 }).json()
                 self.assertIn("fictional", summary["answer"])
+                self.assertIn("MatchPoint Analysis",client.get("/").text)
+                self.assertIn("Synthetic matches",client.get("/predictor").text)
+                self.assertEqual(client.get("/predict",params={**params,"as_of":"bad-date"}).status_code,422)
+                self.assertEqual(client.get("/edge",params={**params,"odds_p1":0,"odds_p2":2}).status_code,422)
                 for row in summary["court_comparison"]["courts"]:
                     raw = client.get("/predict", params={**params, "surface":row["court"]})
                     self.assertEqual(raw.status_code, 200)
                     self.assertEqual(row["p1"], raw.json()["p1_win_probability"])
+                    swapped = client.get("/predict", params={**params,"surface":row["court"],
+                                         "p1":params["p2"],"p2":params["p1"]}).json()
+                    self.assertAlmostEqual(row["p1"]+swapped["p1_win_probability"], 1, places=4)
+                    self.assertEqual(raw.json()["explanation"]["probability"], row["p1"])

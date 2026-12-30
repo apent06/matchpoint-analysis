@@ -160,6 +160,20 @@ clf = CalibratedClassifierCV(FrozenEstimator(base),
 clf.fit(X[cal], y[cal])
 p = predict_calibrated(clf, X[te])
 
+from model.features import NEUTRAL
+swapped = X[te].copy()
+for i, name in enumerate(FEATURE_NAMES):
+    if name.startswith("d_"):
+        swapped[:, i] *= -1
+    elif name in {"h2h_weighted", "elo_prob", "elo_surface_prob"}:
+        swapped[:, i] = 1 - swapped[:, i]
+check("swapping players preserves the forecast for each player",
+      np.allclose(p + predict_calibrated(clf, swapped), 1.0))
+neutral = X[te][:1].copy()
+for name, value in NEUTRAL.items():
+    neutral[:, FEATURE_NAMES.index(name)] = value
+check("identical player features give even odds", predict_calibrated(clf, neutral)[0] == 0.5)
+
 check(f"probabilities respect the clip floor (min {p.min():.4f})", p.min() >= PROB_FLOOR)
 check(f"probabilities respect the clip ceiling (max {p.max():.4f})", p.max() <= PROB_CEIL)
 auc = roc_auc_score(y[te], p)

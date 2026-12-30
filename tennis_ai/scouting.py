@@ -40,6 +40,8 @@ def court_summary(comparison, first, second):
         lines.append(f"{row['court']}: {label}")
     if comparison["favorite_changes"]:
         lines.append("The favorite changes with the surface.")
+    elif any(row["p1"] is not None for row in comparison["courts"]):
+        lines.append("There is no change of favorite across the available estimates.")
     if comparison["spread_pp"] is not None:
         lines.append(f"{first}'s estimate varies by {comparison['spread_pp']:.2f} percentage points across the available courts.")
     return "\n".join(lines)

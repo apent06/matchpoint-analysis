@@ -59,8 +59,11 @@ def build():
     @analyst.get("/predictor", include_in_schema=False)
     def original_view():
         page = predictor.index().body.decode("utf-8")
+        status = analyst.state.data.status()
+        if status["reference_date"]:
+            page = page.replace("<body>", f'<body data-reference="{status["reference_date"]}" data-latest="{status["latest_match"]}">')
         if analyst.state.data.synthetic:
-            page = page.replace("← MatchPoint analyst", "← MatchPoint analyst · Synthetic matches")
+            page = page.replace("← MatchPoint Analysis", "← MatchPoint Analysis · Synthetic matches")
         return predictor.HTMLResponse(page)
     analyst.mount("/", predictor.app)
     return analyst

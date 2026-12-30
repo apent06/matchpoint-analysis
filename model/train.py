@@ -18,7 +18,7 @@ from sklearn.frozen import FrozenEstimator
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
 
-from .features import FEATURE_NAMES, build_features
+from .features import FEATURE_NAMES, NEUTRAL, build_features
 
 MIN_MATCHES_PER_PLAYER = 5   # below this, features are mostly defaults
 
@@ -36,8 +36,16 @@ def pick_calibration_method(n_calib: int) -> str:
 
 
 def predict_calibrated(model, X) -> np.ndarray:
-    """Return probabilities clipped to the configured range."""
-    p = model.predict_proba(X)[:, 1]
+    """Average both player orders so swapping the players complements the forecast."""
+    rows = np.asarray(X, dtype=float)
+    reverse = rows.copy()
+    for column, name in enumerate(FEATURE_NAMES):
+        if name in NEUTRAL:
+            # Differences change sign, probabilities become 1 - p. Context stays fixed.
+            reverse[:, column] = 2 * NEUTRAL[name] - rows[:, column]
+    scores = model.predict_proba(np.concatenate((rows, reverse)))[:, 1]
+    forward, backward = np.split(scores, 2)
+    p = 0.5 + (forward - backward) / 2
     return np.clip(p, PROB_FLOOR, PROB_CEIL)
 
 

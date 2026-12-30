@@ -2,7 +2,7 @@
 
 **Would you pick the same player on hard courts and clay?** MatchPoint Analysis compares tennis matchups, estimates each player's win probability and lets you ask follow-up questions about the evidence.
 
-**[Try the interactive demo](https://apent06.github.io/tennis-ev/)** · [Run locally](#run-it-locally) · [Model notes](MODEL_NOTES.md) · [Automated checks](https://github.com/apent06/tennis-ev/actions/workflows/checks.yml)
+**[Try the interactive demo](https://apent06.github.io/matchpoint-analysis/)** · [Run locally](#run-it-locally) · [Model notes](MODEL_NOTES.md) · [Automated checks](https://github.com/apent06/matchpoint-analysis/actions/workflows/checks.yml)
 
 I played tennis for eight years and captained my high school team. A player might win eight of their last ten matches, but how much does that tell me about a match on clay if most of those wins came on hard courts? I built MatchPoint to explore that question.
 
@@ -18,7 +18,7 @@ Choose **Compare courts**. Morgan's estimated chance goes from 66.17% on hard to
 
 | Version | Data | Forecast and chat |
 | --- | --- | --- |
-| [Browser demo](https://apent06.github.io/tennis-ev/) | 480 fictional matches, eight players, one reference date | Precomputed surface Elo estimates and guided questions. No sign-in or API key. Questions stay in the browser. |
+| [Browser demo](https://apent06.github.io/matchpoint-analysis/) | 480 fictional matches, eight players, one reference date | Precomputed surface Elo estimates and guided questions. No sign-in or API key. Questions stay in the browser. |
 | Local app with historical data | ATP and WTA season files you supply | Calibrated gradient boosting, feature sensitivity, searchable match history and optional language-model tools |
 
 The local 2022–2026 rebuild included 25,672 matches through November 22, 2026. The model scored **63.4% accuracy**, **0.697 ROC AUC** and **0.2194 Brier score** on 3,164 held-out matches from March 25 through November 22, 2026. The training and calibration sets contained 14,763 and 3,164 earlier examples respectively. These figures describe one historical split. Results vary with the source files and time period.

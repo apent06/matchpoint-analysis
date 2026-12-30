@@ -5,8 +5,8 @@
 Use a fresh project folder for the demo. Synthetic data and real match history should be kept in separate folders.
 
 ```bash
-git clone --branch matchpoint-ai https://github.com/apent06/tennis-ev.git
-cd tennis-ev
+git clone --branch matchpoint-ai https://github.com/apent06/matchpoint-analysis.git
+cd matchpoint-analysis
 python -m venv .venv
 ```
 

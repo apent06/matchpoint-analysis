@@ -66,7 +66,7 @@ def build(output):
         '<script defer src="./app.js', '<script defer src="./fixture.js"></script>\n'
         '<script defer src="./demo.js"></script>\n<script defer src="./app.js')
     page = page.replace('<a href="/predictor">Predictor</a><a href="/docs" target="_blank" rel="noopener">API docs ↗</a>',
-                        '<a href="https://github.com/apent06/tennis-ev">View project ↗</a>')
+                        '<a href="https://github.com/apent06/matchpoint-analysis">View project ↗</a>')
     page = page.replace('type="date" required', 'type="date" required readonly')
     page = page.replace("Uses earlier matches only. The trained model stays fixed.", "Fixed date for this fictional season.")
     page = page.replace("Changing players or the reference date", "Changing players")

@@ -49,7 +49,7 @@ jobs:
           path: _site
   deploy:
     needs: checks
-    if: github.event_name == 'push' && github.ref == 'refs/heads/matchpoint-ai' && github.repository == 'apent06/tennis-ev'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/matchpoint-ai' && github.repository == 'apent06/matchpoint-analysis'
     permissions:
       pages: write
       id-token: write
